@@ -1,12 +1,12 @@
 import numberOneSongs from "../../data/number-ones.json";
 import { TREND_AGE } from "@/lib/dates";
-import { shareLink } from "@/lib/share";
+import { printedLink } from "@/lib/share";
 
 // server only (it reads the chart file): the words on a story image, top to bottom. only the year is shown,
 // never the full birth date
 export type ShareCard = {
     heading: string;
-    subheading: string; // the line under the heading. the birthday card has none for now
+    subheading: string; // the line under the heading
     title: string;
     artist: string;
     year: string;
@@ -22,8 +22,7 @@ export const shareCard = (week: string, year: string, kind: string): ShareCard |
     const song = chartWeeks.get(week);
     if (!song || !/^\d{4}$/.test(year) || Math.abs(Number(year) - Number(week.slice(0, 4))) > 1) return null;
 
-    // printed without www: shorter to read and type, and Vercel sends it to the www address
-    const link = shareLink(kind).replace("https://www.", "");
+    const link = printedLink(kind);
 
     return kind === "seventeen"
         ? {
@@ -35,16 +34,11 @@ export const shareCard = (week: string, year: string, kind: string): ShareCard |
               link,
           }
         : {
-              heading: "The #1 song the week I was born",
-              subheading: "",
+              heading: "My Birthday Beat is...",
+              subheading: "The #1 the day I was born",
               title: song.song,
               artist: song.artist,
               year,
               link,
           };
 };
-
-export const titleFontSize = (title: string): number =>
-    title.length <= 14 ? 128 : title.length <= 24 ? 104 : title.length <= 40 ? 84 : 68;
-
-export const artistFontSize = (artist: string): number => (artist.length <= 40 ? 56 : 44);

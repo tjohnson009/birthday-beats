@@ -593,8 +593,7 @@ describe("ShareSheet share menu", () => {
     });
 });
 
-// the 17th birthday picture comes in four styles and eight colors, picked in the sheet. the birthday picture
-// has one design for now, so its sheet stays as it was
+// both pictures, birthday and 17th birthday, come in four styles and eight colors, picked in the sheet
 describe("ShareSheet look picker", () => {
     const STYLE_NAMES = ["Now playing", "Player", "Record", "Cassette"];
     const COLOR_NAMES = ["Blue", "Green", "Pink", "Orange", "Purple", "Red", "Ink", "Cream"];
@@ -613,12 +612,17 @@ describe("ShareSheet look picker", () => {
         expect(within(group("Color")).getAllByRole("radio")).toEqual(COLOR_NAMES.map((name) => radio("Color", name)));
     });
 
-    it.each(["B", "E"] as const)("%s: the birthday sheet has no style or color picker", async (key) => {
+    it.each(["B", "E"] as const)("%s: the birthday sheet has the same style and color picker", async (key) => {
         await openSheet(PHONES[key], undefined, "born");
+        const BORN_IMAGE = "/api/share-image?week=2001-06-09&year=2001&kind=born";
 
-        expect(screen.queryAllByRole("radio")).toHaveLength(0);
-        expect(screen.queryByRole("group", { name: "Style" })).toBeNull();
-        expect(picture().getAttribute("src")).toBe("/api/share-image?week=2001-06-09&year=2001&kind=born");
+        expect(within(group("Style")).getAllByRole("radio")).toEqual(STYLE_NAMES.map((name) => radio("Style", name)));
+        expect(within(group("Color")).getAllByRole("radio")).toEqual(COLOR_NAMES.map((name) => radio("Color", name)));
+        expect(picture().getAttribute("src")).toBe(`${BORN_IMAGE}&style=now-playing&color=blue`);
+
+        fireEvent.click(radio("Style", "Cassette"));
+        fireEvent.click(radio("Color", "Cream"));
+        expect(picture().getAttribute("src")).toBe(`${BORN_IMAGE}&style=cassette&color=cream`);
     });
 
     it("starts on Now playing and blue", async () => {

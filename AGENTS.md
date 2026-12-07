@@ -20,7 +20,7 @@ falling back to an embedded YouTube video when Spotify has no preview.
 
 Next.js (App Router), TypeScript, Tailwind, Spotify Web API, YouTube Data API.
 Deployed on Vercel at www.birthdaybeats.net (birthdaybeats.net redirects there, and
-birthday-beats.vercel.app serves the same site). The main address lives in one place: `SITE_URL` in `src/lib/share.ts`.
+birthday-beats.vercel.app serves the same site). The main address lives in one place: `SITE_URL` in `src/lib/share.ts`. `PRINTED_SITE` next to it is the form printed on pictures ("BirthdayBeats.net"), and a test keeps the two naming the same site.
 
 ## Architecture
 
@@ -41,7 +41,7 @@ and `.env.local` stay at the project root.
 - `src/lib/youtube.ts` — YouTube music-video search (preview fallback)
 - `src/app/17/page.tsx`: the 17th-birthday trend page (`BirthdayBeats` with `trend`)
 - `src/lib/share.ts` + `src/app/api/share-image/route.tsx`: story-size share image (next/og), chart data only, year only.
-  The 17th birthday picture comes in four styles and eight colors, drawn by `src/app/api/share-image/cards/`
+  The birthday and 17th birthday pictures come in four styles and eight colors, drawn by `src/app/api/share-image/cards/`
   and picked in the share sheet (`src/components/ShareSheet.tsx`)
 - `src/lib/spotifyGuard.ts`: Redis-counted Spotify budget (500 calls / 3 h site-wide, 10 lookups / min per visitor)
 - `src/scripts/prefillSongCache.ts`: slow cache head start through the live site's guard (`npm run prefill:cache`)

@@ -173,7 +173,7 @@ describe("the 17th birthday from the home page", () => {
         fireEvent.click(screen.getByRole("button", { name: "Share to your Story" }));
 
         expect(screen.getByRole("img", { name: "Your song as a Story picture" }).getAttribute("src")).toBe(
-            "/api/share-image?week=1968-07-13&year=1968&kind=born",
+            "/api/share-image?week=1968-07-13&year=1968&kind=born&style=now-playing&color=blue",
         );
     });
 

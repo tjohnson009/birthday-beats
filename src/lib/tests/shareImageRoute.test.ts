@@ -71,10 +71,19 @@ describe("share image route", () => {
         },
     );
 
-    it("sends the birthday picture as a JPEG", async () => {
-        const response = await get(shareImagePath("1991-07-27", "1991", "born"));
+    it.each(["now-playing", "player", "record", "cassette"] as const)(
+        "sends the %s birthday picture as a JPEG",
+        async (style) => {
+            const response = await get(shareImagePath("1991-07-27", "1991", "born", { style, color: "cream" }));
 
-        expect(await sent(response)).toEqual(FULL_SIZE_JPEG);
+            expect(await sent(response)).toEqual(FULL_SIZE_JPEG);
+        },
+    );
+
+    it("turns away the old birthday address, which had no style or color", async () => {
+        const response = await get("/api/share-image?week=1991-07-27&year=1991&kind=born");
+
+        expect(response.status).toBe(400);
     });
 
     it("still turns away an address the site doesn't build", async () => {

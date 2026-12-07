@@ -2,6 +2,7 @@ import { display, roboto } from "@/lib/fonts";
 import { ReactElement } from "react";
 import LogoMark from "@/components/LogoMark";
 import NavLink from "@/components/NavLink";
+import SiteMenu from "@/components/SiteMenu";
 
 export default function Header(): ReactElement {
     return (
@@ -17,17 +18,11 @@ export default function Header(): ReactElement {
                     Birthday Beats
                 </a>
             </div>
-            {/* under 360px wide, smaller links here and less header padding keep the logo and both links on one line */}
-            <nav className="nav-menu flex gap-4 max-[359px]:gap-3 max-[359px]:text-sm">
+            {/* under 360px wide, a smaller link here and less header padding keep the logo, the link and the menu
+                button on one line */}
+            <nav className="nav-menu flex items-center gap-4 max-[359px]:gap-3 max-[359px]:text-sm">
                 <NavLink href="/17">Your 2027</NavLink>
-                <a
-                    href="https://github.com/tjohnson009/birthday-beats"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-muted hover:text-foreground"
-                >
-                    About
-                </a>
+                <SiteMenu />
             </nav>
         </header>
     );

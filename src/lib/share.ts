@@ -10,7 +10,15 @@ export type ShareKind = "seventeen" | "born";
 
 export const shareLink = (kind: ShareKind): string => (kind === "seventeen" ? `${SITE_URL}/${TREND_AGE}` : SITE_URL);
 
-// the 17th birthday picture comes in these styles, in the order the share sheet lists them
+// the address as printed on pictures: no www, and capitals so the two words read apart. web addresses ignore
+// case, and Vercel sends it to the www address. it must name the same site as SITE_URL (a test checks)
+export const PRINTED_SITE = "BirthdayBeats.net";
+
+// a share link as a picture prints it: "BirthdayBeats.net/17"
+export const printedLink = (kind: ShareKind): string =>
+    PRINTED_SITE + new URL(shareLink(kind)).pathname.replace(/\/$/, "");
+
+// both pictures, birthday and 17th birthday, come in these styles, in the order the share sheet lists them
 export const SHARE_STYLES = ["now-playing", "player", "record", "cassette"] as const;
 export type ShareStyle = (typeof SHARE_STYLES)[number];
 
@@ -45,11 +53,9 @@ export const parseShareLook = (style: string, color: string): ShareLook | null =
         : null;
 
 // keyed by chart week and year, never the exact date: the image only shows the year, the CDN can reuse one
-// image for a whole week, and the address doesn't carry anyone's birthday. the route accepts only this form.
-// only the 17th birthday picture has a style and color to pick (the birthday one has one design for now)
+// image for a whole week, and the address doesn't carry anyone's birthday. the route accepts only this form
 export const shareImagePath = (week: string, year: string, kind: ShareKind, look: ShareLook = DEFAULT_LOOK): string =>
-    `/api/share-image?week=${week}&year=${year}&kind=${kind}` +
-    (kind === "seventeen" ? `&style=${look.style}&color=${look.color}` : "");
+    `/api/share-image?week=${week}&year=${year}&kind=${kind}&style=${look.style}&color=${look.color}`;
 
 // a result someone opened from a share link: the page shows that week's song and opens the share sheet
 export type SharedResult = { week: string; year: string; kind: ShareKind };
