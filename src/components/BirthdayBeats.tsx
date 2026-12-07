@@ -23,6 +23,7 @@ import {
     randomIsoDateBetween,
 } from "@/lib/dates";
 import { weekForDate, type StripData } from "@/lib/chartStrip";
+import { birthdayBeatOf, type Celebrity } from "@/lib/celebrities";
 import type { SongResult } from "@/lib/songResult";
 import { parseSharedResult, parseTrendBirthday, trendPageLink } from "@/lib/share";
 
@@ -82,6 +83,8 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
     // the birthday behind the result on screen, and whether it shows that day's #1 or the 17th birthday's
     const [birthday, setBirthday] = useState<string | null>(null);
     const [view, setView] = useState<BirthdayView>("born");
+    // whose birthday the result is, when it came from a famous birthday pick. any other lookup clears it
+    const [celebrity, setCelebrity] = useState<Celebrity | null>(null);
     const [sharing, setSharing] = useState(false);
     // the person changed the picker by hand since the last strip move
     const [datePicked, setDatePicked] = useState(false);
@@ -233,11 +236,18 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
     // leaves datePicked alone, so a failed lookup brings the Press Go note back
     const search = (searchDate: string) => {
         leaveSharedResult();
+        setCelebrity(null);
         setDate(searchDate);
         setBirthday(searchDate);
         savedResults.current = {};
         const nextView = goView(searchDate);
         showSong(nextView === "seventeen" ? nthBirthday(searchDate, TREND_AGE) : searchDate, nextView);
+    };
+
+    // set after search, which clears it
+    const searchCelebrity = (pick: Celebrity) => {
+        search(pick.birthday);
+        setCelebrity(pick);
     };
 
     const toggleView = () => {
@@ -267,6 +277,7 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
         songRequest.current = controller;
         // browsing the strip treats each stop as the birthday
         setBirthday(clampIsoDate(stopDate, FIRST_CHART_DATE, today));
+        setCelebrity(null);
         setView("born");
         savedResults.current = {};
         lastLookup.current = null;
@@ -321,9 +332,11 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
         setDatePicked(false);
     };
 
+    // a date picked by hand is the person's own, even if it lands back on the famous birthday
     const pickDate = (value: string) => {
         setDate(value);
         setDatePicked(true);
+        setCelebrity(null);
     };
 
     const surprise = () => search(randomIsoDateBetween(FIRST_CHART_DATE, today));
@@ -415,8 +428,10 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
                             note={stripNote}
                         />
                     )}
-                    {/* the picks are dates, not birthdays, so the trend page leaves them out */}
-                    {!searched && !trend && <QuickPicks today={today} onPick={search} />}
+                    {/* none of the picks is the person's own birthday, so the trend page leaves them out */}
+                    {!searched && !trend && (
+                        <QuickPicks today={today} onPick={search} onPickCelebrity={searchCelebrity} />
+                    )}
                 </form>
 
                 {birthday && seventeenth && pickerMatchesResult && (
@@ -435,7 +450,8 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
                                     onToggle={toggleView}
                                 />
                             )}
-                            {songData && !loading && !refreshing && (
+                            {/* the picture says "My Birthday Beat", so a famous birthday has no Share */}
+                            {songData && !loading && !refreshing && !celebrity && (
                                 <button
                                     type="button"
                                     onClick={() => setSharing(true)}
@@ -450,15 +466,21 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
                                 #1 on your {TREND_AGE}th birthday · {formatShortDate(seventeenth)}
                             </p>
                         )}
+                        {celebrity && songData && (
+                            <p className={`${display.className} text-lg font-semibold text-balance`}>
+                                {birthdayBeatOf(celebrity.name)} · {formatShortDate(celebrity.birthday)}
+                            </p>
+                        )}
                         {futureNote && songData && (
                             <p className="text-sm text-muted text-balance">
                                 You turn {TREND_AGE} in {seventeenth.slice(0, 4)}. Here&apos;s the #1 from the day you
                                 were born.
                             </p>
                         )}
-                        {/* only when that birthday has a chart, so the link never ends at "no chart yet". the padding
-                            makes a taller tap target, and the negative margin keeps the layout the same */}
-                        {!trend && songData && seventeenthCheck === "ok" && (
+                        {/* only when that birthday has a chart, so the link never ends at "no chart yet", and not for a
+                            famous birthday, since it asks about yours. the padding makes a taller tap target, and the
+                            negative margin keeps the layout the same */}
+                        {!trend && songData && !celebrity && seventeenthCheck === "ok" && (
                             <Link
                                 href={trendPageLink(birthday)}
                                 className="-my-2.5 py-2.5 text-sm font-medium text-foreground underline decoration-brand-blue/50 decoration-2 underline-offset-4 text-balance hover:decoration-brand-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
