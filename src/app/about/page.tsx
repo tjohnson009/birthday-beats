@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import HeroTitles from "@/components/HeroTitles";
 import { display, roboto } from "@/lib/fonts";
 import { SITE_URL } from "@/lib/share";
+import { getHeroTitles } from "@/lib/showcase";
 
 export const metadata: Metadata = {
     metadataBase: new URL(SITE_URL),
@@ -15,7 +17,12 @@ const linkButton =
 // who made the site, with the same two links as the footer
 export default function About() {
     return (
-        <main className={`${roboto.className} flex flex-1 flex-col items-center justify-center px-4 py-12`}>
+        // isolate: the title wall's -z-10 stays behind everything in main, but no further back than main
+        <main
+            className={`${roboto.className} relative isolate flex flex-1 flex-col items-center justify-center px-4 py-12`}
+        >
+            {/* the home page's drifting #1 titles, in the margins on wide screens */}
+            <HeroTitles titles={getHeroTitles(60)} searched={false} />
             <div className="flex w-full max-w-lg flex-col items-center gap-4 text-center">
                 <h1 className={`${display.className} text-3xl sm:text-4xl font-extrabold leading-tight text-balance`}>
                     About{" "}
