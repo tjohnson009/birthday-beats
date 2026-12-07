@@ -10,6 +10,14 @@ export type ShareKind = "seventeen" | "born";
 
 export const shareLink = (kind: ShareKind): string => (kind === "seventeen" ? `${SITE_URL}/${TREND_AGE}` : SITE_URL);
 
+// the address as printed on pictures: no www, and capitals so the two words read apart. web addresses ignore
+// case, and Vercel sends it to the www address. it must name the same site as SITE_URL (a test checks)
+export const PRINTED_SITE = "BirthdayBeats.net";
+
+// a share link as a picture prints it: "BirthdayBeats.net/17"
+export const printedLink = (kind: ShareKind): string =>
+    PRINTED_SITE + new URL(shareLink(kind)).pathname.replace(/\/$/, "");
+
 // both pictures, birthday and 17th birthday, come in these styles, in the order the share sheet lists them
 export const SHARE_STYLES = ["now-playing", "player", "record", "cassette"] as const;
 export type ShareStyle = (typeof SHARE_STYLES)[number];

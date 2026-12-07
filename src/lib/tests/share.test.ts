@@ -1,4 +1,4 @@
-import { parseShareLook, shareImagePath, shareLink } from "../share";
+import { PRINTED_SITE, SITE_URL, parseShareLook, printedLink, shareImagePath, shareLink } from "../share";
 import { shareCard } from "../shareCard";
 
 describe("shareCard", () => {
@@ -9,18 +9,18 @@ describe("shareCard", () => {
             title: "All For You",
             artist: "Janet",
             year: "2001",
-            link: "birthdaybeats.net/17",
+            link: "BirthdayBeats.net/17",
         });
     });
 
     it("words the birthday card, with the year only and the home page as the link", () => {
         expect(shareCard("1983-06-11", "1983", "born")).toEqual({
-            heading: "My birthday beat is...",
+            heading: "My Birthday Beat is...",
             subheading: "The #1 the day I was born",
             title: "Flashdance...What A Feeling",
             artist: "Irene Cara",
             year: "1983",
-            link: "birthdaybeats.net",
+            link: "BirthdayBeats.net",
         });
     });
 
@@ -50,6 +50,13 @@ describe("share links", () => {
     it("points the 17th birthday card at the trend page", () => {
         expect(shareLink("seventeen")).toBe("https://www.birthdaybeats.net/17");
         expect(shareLink("born")).toBe("https://www.birthdaybeats.net");
+    });
+
+    it("prints each link with capitals, naming the same site as SITE_URL", () => {
+        // web addresses ignore case, so only the letters' case may differ from the real address
+        expect(PRINTED_SITE.toLowerCase()).toBe(new URL(SITE_URL).host.replace(/^www\./, ""));
+        expect(printedLink("seventeen")).toBe("BirthdayBeats.net/17");
+        expect(printedLink("born")).toBe("BirthdayBeats.net");
     });
 
     it("builds the one image address the route accepts: chart week, year, kind, then the picked look", () => {

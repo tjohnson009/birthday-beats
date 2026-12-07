@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import LogoMark from "@/components/LogoMark";
 import { TREND_AGE } from "@/lib/dates";
-import { shareLink } from "@/lib/share";
+import { printedLink } from "@/lib/share";
 
 // the /17 link preview in chats and feeds ("Send to a friend" shares this link). the same for everyone:
 // it asks the question, and the story picture answers it. same look as the story picture
@@ -79,7 +79,7 @@ export default function Image() {
                     color: GREEN,
                 }}
             >
-                {shareLink("seventeen").replace("https://", "")}
+                {printedLink("seventeen")}
             </div>
         </div>,
         {

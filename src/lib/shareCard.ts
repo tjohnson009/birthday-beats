@@ -1,6 +1,6 @@
 import numberOneSongs from "../../data/number-ones.json";
 import { TREND_AGE } from "@/lib/dates";
-import { shareLink } from "@/lib/share";
+import { printedLink } from "@/lib/share";
 
 // server only (it reads the chart file): the words on a story image, top to bottom. only the year is shown,
 // never the full birth date
@@ -22,8 +22,7 @@ export const shareCard = (week: string, year: string, kind: string): ShareCard |
     const song = chartWeeks.get(week);
     if (!song || !/^\d{4}$/.test(year) || Math.abs(Number(year) - Number(week.slice(0, 4))) > 1) return null;
 
-    // printed without www: shorter to read and type, and Vercel sends it to the www address
-    const link = shareLink(kind).replace("https://www.", "");
+    const link = printedLink(kind);
 
     return kind === "seventeen"
         ? {
@@ -35,7 +34,7 @@ export const shareCard = (week: string, year: string, kind: string): ShareCard |
               link,
           }
         : {
-              heading: "My birthday beat is...",
+              heading: "My Birthday Beat is...",
               subheading: "The #1 the day I was born",
               title: song.song,
               artist: song.artist,

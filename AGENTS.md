@@ -20,7 +20,7 @@ falling back to an embedded YouTube video when Spotify has no preview.
 
 Next.js (App Router), TypeScript, Tailwind, Spotify Web API, YouTube Data API.
 Deployed on Vercel at www.birthdaybeats.net (birthdaybeats.net redirects there, and
-birthday-beats.vercel.app serves the same site). The main address lives in one place: `SITE_URL` in `src/lib/share.ts`.
+birthday-beats.vercel.app serves the same site). The main address lives in one place: `SITE_URL` in `src/lib/share.ts`. `PRINTED_SITE` next to it is the form printed on pictures ("BirthdayBeats.net"), and a test keeps the two naming the same site.
 
 ## Architecture
 
