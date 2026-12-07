@@ -14,7 +14,7 @@ export default function Footer(): ReactElement {
                 <p>Birthday Beats — Discover the #1 song on the day you were born</p>
                 <div className="flex gap-4">
                     <a
-                        href="https://www.linkedin.com/in/tjohnson009"
+                        href="https://www.linkedin.com/in/timothyjohnson009"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="hover:text-foreground"

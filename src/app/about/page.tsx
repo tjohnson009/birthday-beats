@@ -38,7 +38,7 @@ export default function About() {
                 <ul className="mt-2 flex flex-wrap justify-center gap-2">
                     <li>
                         <a
-                            href="https://www.linkedin.com/in/tjohnson009"
+                            href="https://www.linkedin.com/in/timothyjohnson009"
                             target="_blank"
                             rel="noopener noreferrer"
                             className={linkButton}
