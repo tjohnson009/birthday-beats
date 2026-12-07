@@ -23,6 +23,16 @@ test("the header links to the 17th birthday page as Your 2027", () => {
     expect(screen.getByRole("link", { name: "Your 2027" }).getAttribute("href")).toBe("/17");
 });
 
+test("the header has a menu button, and its About and GitHub links show only once it's opened", () => {
+    onPage("/");
+    render(<Header />);
+
+    expect(screen.queryByRole("link", { name: "About" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    expect(screen.getByRole("link", { name: "About" }).getAttribute("href")).toBe("/about");
+    expect(screen.getByRole("link", { name: "GitHub" }).getAttribute("target")).toBe("_blank");
+});
+
 test("on the 17th birthday page, the link says it's the current page", () => {
     onPage("/17");
     render(<Header />);
