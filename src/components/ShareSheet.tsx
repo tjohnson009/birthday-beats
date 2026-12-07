@@ -130,7 +130,7 @@ export default function ShareSheet({ week, year, kind, title, artist, onClose }:
             maxTouchPoints: navigator.maxTouchPoints,
         }),
     );
-    // only the 17th birthday picture has a style and color to pick
+    // the picture's style and color, picked below it
     const [look, setLook] = useState<ShareLook>(DEFAULT_LOOK);
     // the preview, Save picture, and Share picture all use this one address
     const imagePath = shareImagePath(week, year, kind, look);
@@ -304,8 +304,8 @@ export default function ShareSheet({ week, year, kind, title, artist, onClose }:
             <div className="flex flex-col items-center gap-4 px-5 pb-5 text-center text-sm">
                 <div className="flex flex-col items-center gap-2">
                     {/* a plain image, in no link and with nothing over it, so press and hold offers Save to Photos.
-                        a set height keeps its space before it loads and leaves room for the buttons. the 17th
-                        birthday one is a little shorter, to make room for the style and color pickers */}
+                        a set height keeps its space before it loads and leaves room for the style and color pickers
+                        and the buttons */}
                     <img
                         src={imagePath}
                         alt="Your song as a Story picture"
@@ -313,12 +313,12 @@ export default function ShareSheet({ week, year, kind, title, artist, onClose }:
                         height={1920}
                         onLoad={() => setLoadedPath(imagePath)}
                         onError={() => setLoadedPath(imagePath)}
-                        className={`${kind === "seventeen" ? "h-[min(34dvh,26rem)]" : "h-[min(40dvh,26rem)]"} w-auto max-w-full rounded-xl object-contain shadow-lg ring-1 ring-line transition-opacity duration-200 ${previewLoading ? "opacity-40" : ""}`}
+                        className={`h-[min(34dvh,26rem)] w-auto max-w-full rounded-xl object-contain shadow-lg ring-1 ring-line transition-opacity duration-200 ${previewLoading ? "opacity-40" : ""}`}
                     />
                     {holdToSave && <p className="text-xs text-muted">Press and hold the picture to save it.</p>}
                 </div>
 
-                {kind === "seventeen" && <LookPicker look={look} onChange={setLook} />}
+                <LookPicker look={look} onChange={setLook} />
 
                 <p className="text-base font-medium text-balance">{screen === "computer" ? computerLine : storyLine}</p>
 

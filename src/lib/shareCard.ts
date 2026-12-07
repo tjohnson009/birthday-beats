@@ -6,7 +6,7 @@ import { shareLink } from "@/lib/share";
 // never the full birth date
 export type ShareCard = {
     heading: string;
-    subheading: string; // the line under the heading. the birthday card has none for now
+    subheading: string; // the line under the heading
     title: string;
     artist: string;
     year: string;
@@ -35,16 +35,11 @@ export const shareCard = (week: string, year: string, kind: string): ShareCard |
               link,
           }
         : {
-              heading: "The #1 song the week I was born",
-              subheading: "",
+              heading: "My birthday beat is...",
+              subheading: "The #1 the day I was born",
               title: song.song,
               artist: song.artist,
               year,
               link,
           };
 };
-
-export const titleFontSize = (title: string): number =>
-    title.length <= 14 ? 128 : title.length <= 24 ? 104 : title.length <= 40 ? 84 : 68;
-
-export const artistFontSize = (artist: string): number => (artist.length <= 40 ? 56 : 44);

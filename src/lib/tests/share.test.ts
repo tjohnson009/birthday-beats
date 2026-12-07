@@ -1,5 +1,5 @@
 import { parseShareLook, shareImagePath, shareLink } from "../share";
-import { artistFontSize, shareCard, titleFontSize } from "../shareCard";
+import { shareCard } from "../shareCard";
 
 describe("shareCard", () => {
     it("words the 17th birthday card like the trend, with the year only and the /17 page as the link", () => {
@@ -13,10 +13,10 @@ describe("shareCard", () => {
         });
     });
 
-    it("words the birthday card, with the year only", () => {
+    it("words the birthday card, with the year only and the home page as the link", () => {
         expect(shareCard("1983-06-11", "1983", "born")).toEqual({
-            heading: "The #1 song the week I was born",
-            subheading: "",
+            heading: "My birthday beat is...",
+            subheading: "The #1 the day I was born",
             title: "Flashdance...What A Feeling",
             artist: "Irene Cara",
             year: "1983",
@@ -52,24 +52,21 @@ describe("share links", () => {
         expect(shareLink("born")).toBe("https://www.birthdaybeats.net");
     });
 
-    it("builds the one image address the route accepts: chart week, year, kind, then the 17th card's look", () => {
+    it("builds the one image address the route accepts: chart week, year, kind, then the picked look", () => {
         expect(shareImagePath("2001-05-12", "2001", "seventeen", { style: "record", color: "pink" })).toBe(
             "/api/share-image?week=2001-05-12&year=2001&kind=seventeen&style=record&color=pink",
         );
-        expect(shareImagePath("1983-06-11", "1983", "born")).toBe(
-            "/api/share-image?week=1983-06-11&year=1983&kind=born",
+        expect(shareImagePath("1983-06-11", "1983", "born", { style: "cassette", color: "cream" })).toBe(
+            "/api/share-image?week=1983-06-11&year=1983&kind=born&style=cassette&color=cream",
         );
     });
 
-    it("gives the 17th card the now playing style in blue unless a look is picked", () => {
+    it("gives both cards the now playing style in blue unless a look is picked", () => {
         expect(shareImagePath("2001-05-12", "2001", "seventeen")).toBe(
             "/api/share-image?week=2001-05-12&year=2001&kind=seventeen&style=now-playing&color=blue",
         );
-    });
-
-    it("leaves the look off the birthday card, which has one design for now", () => {
-        expect(shareImagePath("1983-06-11", "1983", "born", { style: "record", color: "pink" })).toBe(
-            "/api/share-image?week=1983-06-11&year=1983&kind=born",
+        expect(shareImagePath("1983-06-11", "1983", "born")).toBe(
+            "/api/share-image?week=1983-06-11&year=1983&kind=born&style=now-playing&color=blue",
         );
     });
 });
@@ -92,17 +89,5 @@ describe("parseShareLook", () => {
             ["record", "constructor"],
         ];
         for (const [style, color] of bad) expect(parseShareLook(style, color)).toBeNull();
-    });
-});
-
-describe("font sizes", () => {
-    it("shrinks long titles and artists so they fit", () => {
-        expect(titleFontSize("Hey Jude")).toBeGreaterThan(titleFontSize("Nel Blu Dipinto Di Blu (Volare)"));
-        expect(titleFontSize("Nel Blu Dipinto Di Blu (Volare)")).toBeGreaterThan(
-            titleFontSize("Don't Go Breaking My Heart (And Some Other Long Words)"),
-        );
-        expect(artistFontSize("Janet")).toBeGreaterThan(
-            artistFontSize("Dionne & Friends Featuring Elton John, Gladys Knight And Stevie Wonder"),
-        );
     });
 });

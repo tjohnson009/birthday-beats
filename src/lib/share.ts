@@ -10,7 +10,7 @@ export type ShareKind = "seventeen" | "born";
 
 export const shareLink = (kind: ShareKind): string => (kind === "seventeen" ? `${SITE_URL}/${TREND_AGE}` : SITE_URL);
 
-// the 17th birthday picture comes in these styles, in the order the share sheet lists them
+// both pictures, birthday and 17th birthday, come in these styles, in the order the share sheet lists them
 export const SHARE_STYLES = ["now-playing", "player", "record", "cassette"] as const;
 export type ShareStyle = (typeof SHARE_STYLES)[number];
 
@@ -45,11 +45,9 @@ export const parseShareLook = (style: string, color: string): ShareLook | null =
         : null;
 
 // keyed by chart week and year, never the exact date: the image only shows the year, the CDN can reuse one
-// image for a whole week, and the address doesn't carry anyone's birthday. the route accepts only this form.
-// only the 17th birthday picture has a style and color to pick (the birthday one has one design for now)
+// image for a whole week, and the address doesn't carry anyone's birthday. the route accepts only this form
 export const shareImagePath = (week: string, year: string, kind: ShareKind, look: ShareLook = DEFAULT_LOOK): string =>
-    `/api/share-image?week=${week}&year=${year}&kind=${kind}` +
-    (kind === "seventeen" ? `&style=${look.style}&color=${look.color}` : "");
+    `/api/share-image?week=${week}&year=${year}&kind=${kind}&style=${look.style}&color=${look.color}`;
 
 // a result someone opened from a share link: the page shows that week's song and opens the share sheet
 export type SharedResult = { week: string; year: string; kind: ShareKind };
