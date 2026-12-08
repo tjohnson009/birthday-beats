@@ -6,6 +6,15 @@ import BirthdayBeats from "@/components/BirthdayBeats";
 import { buildStripData } from "@/lib/chartStrip";
 import type { SongResult } from "@/lib/songResult";
 
+// two famous birthdays on weeks the fake chart has. with only two, the quick picks always show both
+jest.mock("../celebrities", () => ({
+    ...jest.requireActual("../celebrities"),
+    CELEBRITIES: [
+        { name: "Pat Example", birthday: "1985-07-15" },
+        { name: "Sam Sample", birthday: "1999-06-14" },
+    ],
+}));
+
 // the chart strip waits for Go: it stays hidden until the first search, then sits on the song on screen,
 // and a new date in the picker leaves it there until Go. fetch is faked, so nothing here reaches /api/song
 
@@ -134,6 +143,49 @@ beforeEach(() => {
 afterEach(() => {
     cleanup();
     window.history.replaceState(null, "", "/");
+});
+
+// a famous birthday from the quick picks says whose birthday it is, and leaves out Share and the /17 link,
+// which both speak of the person's own birthday
+describe("famous birthday picks", () => {
+    const pick = (label: string) => fireEvent.click(screen.getByRole("button", { name: label }));
+    const share = () => screen.queryByRole("button", { name: "Share to your Story" });
+    const invitation = () => screen.queryByRole("link", { name: "What was #1 on your 17th birthday?" });
+
+    it("shows the song under the person's name, with no Share or 17th birthday link", async () => {
+        await renderPage();
+        pick("Pat Example · Jul 15, 1985");
+        await song("A View To A Kill");
+
+        expect(screen.getByText("Pat Example's Birthday Beat · Jul 15, 1985")).toBeTruthy();
+        expect(share()).toBeNull();
+        expect(invitation()).toBeNull();
+        expect(songRequests).toEqual(["/api/song?date=1985-07-15"]);
+    });
+
+    it("drops the name once the person looks up a date of their own", async () => {
+        await renderPage();
+        pick("Sam Sample · Jun 14, 1999");
+        await song("If You Had My Love");
+        pickDate("1985-07-15");
+        go();
+        await song("A View To A Kill");
+
+        expect(screen.queryByText(/Birthday Beat/)).toBeNull();
+        expect(share()).toBeTruthy();
+        expect(invitation()).toBeTruthy();
+    });
+
+    it("drops the name when the strip moves to another week", async () => {
+        await renderPage();
+        pick("Pat Example · Jul 15, 1985");
+        await song("A View To A Kill");
+        scrollStripTo(6);
+        await song("Everytime You Go Away");
+
+        expect(screen.queryByText(/Birthday Beat/)).toBeNull();
+        expect(share()).toBeTruthy();
+    });
 });
 
 // the home page links to /17 with the date filled in, where the switch used to be. /17 keeps its switch
