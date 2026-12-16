@@ -48,6 +48,11 @@ and `.env.local` stay at the project root.
 - `data/` — Billboard Hot 100 dataset (gitignored if large)
 - `data/spotify-overrides.json` — per-song fixes for Spotify searches the rules get
   wrong: a corrected `artist`/`title` for the query, or a pinned `trackId`
+- `src/scripts/buildFamousData.ts`: rebuilds the bundled Wikidata birthday search (`npm run build:famous`)
+- `data/famous.json`: searchable famous birthdays
+- `data/famous-excludes.json`: manual exclusions by Wikidata id
+- `src/app/api/famous/route.ts` + `src/lib/famous.ts`: local name search and normalized results
+- `src/components/FamousSearch.tsx`: home-page birthday search combobox
 
 ## Key Decisions & Constraints
 

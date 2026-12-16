@@ -12,7 +12,8 @@
         "format": "prettier --write",
         "format:check": "prettier --check .",
         "test": "jest",
-        "test:watch": "jest --watch"
+        "test:watch": "jest --watch",
+        "build:famous": "node --experimental-strip-types src/scripts/buildFamousData.ts"
     },
     "dependencies": {
         "@neondatabase/serverless": "^1.2.0",
