@@ -808,3 +808,79 @@ describe("the text above the strip while Go looks up a song", () => {
         await waitFor(() => expect(stripLine("A View To A Kill", "Duran Duran")).toBeTruthy());
     });
 });
+
+describe("famous birthday search", () => {
+    const input = () => screen.getByRole("combobox", { name: "Search famous birthdays" });
+    const result = { name: "Pat Example", birthday: "1985-07-15", description: "American performer" };
+    beforeEach(() => {
+        global.fetch = jest.fn(async (url: RequestInfo | URL) =>
+            String(url).startsWith("/api/famous") ? answer([result]) : fakeFetch(url),
+        ) as unknown as typeof fetch;
+    });
+    it("shows suggestions and picks with the keyboard through the celebrity flow", async () => {
+        await renderPage();
+        fireEvent.change(input(), { target: { value: "pat" } });
+        expect(await screen.findByRole("option", { name: /Pat Example/ })).toBeTruthy();
+        expect(screen.getByText("American performer")).toBeTruthy();
+        fireEvent.keyDown(input(), { key: "ArrowDown" });
+        expect(input().getAttribute("aria-activedescendant")).toBe(
+            screen.getByRole("option", { name: /Pat Example/ }).id,
+        );
+        fireEvent.keyDown(input(), { key: "Enter" });
+        await song("A View To A Kill");
+        expect(screen.getByText("Pat Example's Birthday Beat · Jul 15, 1985")).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Share to your Story" })).toBeNull();
+        expect(screen.queryByRole("link", { name: "What was #1 on your 17th birthday?" })).toBeNull();
+        expect((input() as HTMLInputElement).value).toBe("");
+        expect(screen.queryByRole("listbox")).toBeNull();
+    });
+    it("closes on Escape and blur, reopens and picks by click", async () => {
+        await renderPage();
+        fireEvent.change(input(), { target: { value: "pat" } });
+        await screen.findByRole("option", { name: /Pat Example/ });
+        fireEvent.keyDown(input(), { key: "Escape" });
+        expect(screen.queryByRole("listbox")).toBeNull();
+        fireEvent.keyDown(input(), { key: "ArrowUp" });
+        expect(screen.getByRole("option", { name: /Pat Example/ }).getAttribute("aria-selected")).toBe("true");
+        fireEvent.blur(input());
+        expect(screen.queryByRole("listbox")).toBeNull();
+        fireEvent.focus(input());
+        fireEvent.click(screen.getByRole("option", { name: /Pat Example/ }));
+        await song("A View To A Kill");
+        expect(screen.getByText("Pat Example's Birthday Beat · Jul 15, 1985")).toBeTruthy();
+    });
+    it("waits for two characters and reports a failed search", async () => {
+        await renderPage();
+        fireEvent.change(input(), { target: { value: "p" } });
+        await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+        expect((global.fetch as jest.Mock).mock.calls.some(([url]) => String(url).startsWith("/api/famous"))).toBe(
+            false,
+        );
+        global.fetch = jest.fn(async () => ({ ok: false })) as unknown as typeof fetch;
+        fireEvent.change(input(), { target: { value: "pat" } });
+        expect(await screen.findByText("Search is unavailable. Please try again.")).toBeTruthy();
+        expect(screen.queryByText(/No one found/)).toBeNull();
+    });
+    it("is absent on the trend page", async () => {
+        await renderPage(true);
+        expect(screen.queryByRole("combobox", { name: "Search famous birthdays" })).toBeNull();
+    });
+    it("ignores stale answers and explains empty results", async () => {
+        let release: (value: unknown) => void = () => {};
+        global.fetch = jest.fn(async (url: RequestInfo | URL) => {
+            if (String(url).includes("q=pat"))
+                return new Promise((resolve) => {
+                    release = resolve;
+                });
+            if (String(url).startsWith("/api/famous")) return answer([]);
+            return fakeFetch(url);
+        }) as unknown as typeof fetch;
+        await renderPage();
+        fireEvent.change(input(), { target: { value: "pat" } });
+        await waitFor(() => expect(global.fetch).toHaveBeenCalledWith("/api/famous?q=pat", expect.anything()));
+        fireEvent.change(input(), { target: { value: "zz" } });
+        expect(await screen.findByText(/No one found/)).toBeTruthy();
+        await act(async () => release(answer([result])));
+        expect(screen.queryByRole("option", { name: /Pat Example/ })).toBeNull();
+    });
+});

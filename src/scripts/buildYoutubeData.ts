@@ -73,7 +73,7 @@ const sortedNumberOnes = numberOnes.sort((a: NumberOneEntry, b: NumberOneEntry) 
 
 let count = 0;
 let noMatchCount = 0;
-for (let numberOneSong of sortedNumberOnes) {
+for (const numberOneSong of sortedNumberOnes) {
     if (`${numberOneSong.song}|${numberOneSong.artist}` in videosManifest) {
         continue;
     } else {

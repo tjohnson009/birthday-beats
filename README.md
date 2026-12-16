@@ -77,7 +77,7 @@ npm install
 #   YOUTUBE_API_KEY                                    only needed to re-run the video backfill
 
 npm run dev        # → http://localhost:3000
-npm test           # 47 tests, all network mocked
+npm test           # all network mocked
 ```
 
 To refresh the chart data (new #1s appear weekly — the GitHub Action does this automatically):
@@ -86,6 +86,12 @@ To refresh the chart data (new #1s appear weekly — the GitHub Action does this
 node --experimental-strip-types src/scripts/buildBillboardData.ts
 npm run build:youtube
 ```
+
+## Famous birthday search
+
+Search famous birthdays by first or later name to find their Birthday Beat, with the most famous matches first.
+The bundled data comes from Wikidata and includes the site's curated birthday picks.
+Rebuild it with `npm run build:famous`; add Wikidata ids to `data/famous-excludes.json` to exclude people manually.
 
 ## Roadmap
 
