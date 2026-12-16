@@ -31,7 +31,15 @@ export const getSongDetails = async (
     try {
         const cached = await redis.get<CacheEntry>(key);
         if (cached && "notFound" in cached) return { song: null, status: "not-found" };
-        if (cached) return { song: cached, status: "cached" };
+        if (cached) {
+            // a real lookup starts the 60 days over, so songs people keep visiting stay saved. strip stops (peek)
+            // don't count, and a remembered no-match still clears after a day
+            if (!peek)
+                await redis
+                    .expire(key, SIXTY_DAYS_IN_SECONDS)
+                    .catch((error) => console.error("Cache refresh failed:", error));
+            return { song: cached, status: "cached" };
+        }
     } catch (error) {
         console.error("Cache read failed:", error);
     }

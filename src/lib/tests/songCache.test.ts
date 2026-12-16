@@ -55,11 +55,38 @@ describe("getSongDetails", () => {
         expect(redis.set).toHaveBeenCalledWith("Hey Jude|The Beatles", song, { ex: 60 * 86_400 });
     });
 
+    it("starts the 60 days over when someone looks up a saved song", async () => {
+        const song = { trackId: "abc" };
+        redis.get.mockResolvedValue(song);
+
+        expect(await lookup()).toEqual({ song, status: "cached" });
+        expect(redis.expire).toHaveBeenCalledWith("Hey Jude|The Beatles", 60 * 86_400);
+        expect(searchSong).not.toHaveBeenCalled();
+    });
+
+    it("leaves the 60 days alone on a strip stop", async () => {
+        redis.get.mockResolvedValue({ trackId: "abc" });
+
+        await getSongDetails("Hey Jude", "The Beatles", { peek: true, visitor: "1.2.3.4" });
+        expect(redis.expire).not.toHaveBeenCalled();
+    });
+
+    it("still answers from the cache when starting the 60 days over fails", async () => {
+        const song = { trackId: "abc" };
+        redis.get.mockResolvedValue(song);
+        redis.expire.mockRejectedValue(new Error("timeout"));
+
+        expect(await lookup()).toEqual({ song, status: "cached" });
+        expect(redis.incrby).not.toHaveBeenCalled();
+        expect(searchSong).not.toHaveBeenCalled();
+    });
+
     it("answers a remembered no-match without spending Spotify budget", async () => {
         redis.get.mockResolvedValue({ notFound: true });
 
         expect(await lookup()).toEqual({ song: null, status: "not-found" });
         expect(redis.incrby).not.toHaveBeenCalled();
+        expect(redis.expire).not.toHaveBeenCalled(); // still clears after a day
         expect(searchSong).not.toHaveBeenCalled();
     });
 
