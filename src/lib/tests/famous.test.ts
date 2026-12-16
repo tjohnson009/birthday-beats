@@ -75,9 +75,10 @@ describe("a header pick on another page", () => {
 });
 
 it("bundles valid, unique birthdays with a chart and all curated picks", () => {
-    expect(readFileSync("data/famous.json").byteLength).toBeLessThan(1000000);
+    // the worldwide top 4,000 plus every American with 15+ sitelinks: about 16,000 people, one per line
+    expect(readFileSync("data/famous.json").byteLength).toBeLessThan(3000000);
     expect(people.length).toBeGreaterThanOrEqual(3000);
-    expect(people.length).toBeLessThanOrEqual(8000);
+    expect(people.length).toBeLessThanOrEqual(25000);
     expect(new Set(people.map((person) => person.id)).size).toBe(people.length);
     for (const person of people) {
         expect(person.birthday).toMatch(/^\d{4}-\d{2}-\d{2}$/);
