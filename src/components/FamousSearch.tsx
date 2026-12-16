@@ -5,6 +5,14 @@ import type { Celebrity } from "@/lib/celebrities";
 import type { FamousMatch } from "@/lib/famous";
 import { formatShortDate } from "@/lib/dates";
 
+// the list is at most 320px tall. the box sits low on the page, and a phone keyboard can leave little room
+// under it, so with under 240px below and more above, the list opens upward. either way it fits on screen
+const LIST_HEIGHT = 320;
+const ROOM_BELOW = 240;
+const SHORTEST_LIST = 144;
+const LIST_GAP = 8;
+const SCREEN_EDGE = 8; // kept clear between the list and the edge of the screen
+
 export default function FamousSearch({ onPick }: { onPick: (person: Celebrity) => void }) {
     const id = useId();
     const [query, setQuery] = useState("");
@@ -14,6 +22,9 @@ export default function FamousSearch({ onPick }: { onPick: (person: Celebrity) =
     const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
     const version = useRef(0);
     const list = useRef<HTMLUListElement>(null);
+    const input = useRef<HTMLInputElement>(null);
+    const [room, setRoom] = useState({ above: false, height: LIST_HEIGHT });
+    const expanded = open && query.trim().length >= 2;
 
     useEffect(() => {
         if (query.trim().length < 2) return;
@@ -40,6 +51,33 @@ export default function FamousSearch({ onPick }: { onPick: (person: Celebrity) =
         };
     }, [query]);
 
+    // what's on screen, from the visual viewport, which leaves out a phone keyboard
+    const placeList = () => {
+        const box = input.current?.getBoundingClientRect();
+        if (!box) return;
+        const screenTop = window.visualViewport?.offsetTop ?? 0;
+        const screenBottom = screenTop + (window.visualViewport?.height ?? window.innerHeight);
+        const below = screenBottom - box.bottom - LIST_GAP - SCREEN_EDGE;
+        const above = box.top - screenTop - LIST_GAP - SCREEN_EDGE;
+        const upward = below < ROOM_BELOW && above > below;
+        const height = Math.max(SHORTEST_LIST, Math.min(LIST_HEIGHT, upward ? above : below));
+        setRoom((last) => (last.above === upward && last.height === height ? last : { above: upward, height }));
+    };
+
+    // the keyboard opening (or the page scrolling) changes the room while the list is open
+    useEffect(() => {
+        if (!expanded) return;
+        const viewport = window.visualViewport;
+        viewport?.addEventListener("resize", placeList);
+        viewport?.addEventListener("scroll", placeList);
+        window.addEventListener("scroll", placeList, { passive: true });
+        return () => {
+            viewport?.removeEventListener("resize", placeList);
+            viewport?.removeEventListener("scroll", placeList);
+            window.removeEventListener("scroll", placeList);
+        };
+    }, [expanded]);
+
     useEffect(() => {
         list.current?.children[active]?.scrollIntoView?.({ block: "nearest" });
     }, [active]);
@@ -53,11 +91,10 @@ export default function FamousSearch({ onPick }: { onPick: (person: Celebrity) =
         setStatus("idle");
         onPick({ name: person.name, birthday: person.birthday });
     };
-    const expanded = open && query.trim().length >= 2;
 
     return (
         <div
-            // z-20: the open list has to sit over the date picker below it, or a tap on a name lands on the picker
+            // z-20: the open list has to sit over whatever is next to it, or a tap on a name lands there
             className="relative z-20 w-full min-w-0 max-w-lg px-4"
             onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -71,6 +108,7 @@ export default function FamousSearch({ onPick }: { onPick: (person: Celebrity) =
             </label>
             <input
                 id={id}
+                ref={input}
                 type="text"
                 role="combobox"
                 autoComplete="off"
@@ -80,13 +118,17 @@ export default function FamousSearch({ onPick }: { onPick: (person: Celebrity) =
                 aria-activedescendant={expanded && active >= 0 ? `${id}-option-${active}` : undefined}
                 placeholder="Search a celebrity's Birthday Beat"
                 value={query}
-                onFocus={() => setOpen(true)}
+                onFocus={() => {
+                    placeList();
+                    setOpen(true);
+                }}
                 onChange={(event) => {
                     version.current++;
                     setQuery(event.target.value);
                     setMatches([]);
                     setActive(-1);
                     setStatus(event.target.value.trim().length >= 2 ? "loading" : "idle");
+                    placeList();
                     setOpen(true);
                 }}
                 onKeyDown={(event) => {
@@ -115,13 +157,18 @@ export default function FamousSearch({ onPick }: { onPick: (person: Celebrity) =
                 className="min-h-12 w-full min-w-0 rounded-2xl border border-line bg-surface px-3 py-3 text-base max-[359px]:placeholder:text-[15px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
             />
             {expanded && (
-                <div className="absolute top-full right-4 left-4 mt-2 overflow-hidden rounded-2xl border border-line bg-surface shadow-lg">
+                <div
+                    className={`absolute right-4 left-4 overflow-hidden rounded-2xl border border-line bg-surface shadow-lg ${
+                        room.above ? "bottom-full mb-2" : "top-full mt-2"
+                    }`}
+                >
                     <ul
                         id={`${id}-list`}
                         role="listbox"
                         aria-label="Famous birthdays"
                         ref={list}
-                        className="max-h-80 overflow-y-auto"
+                        style={{ maxHeight: room.height }}
+                        className="overflow-y-auto"
                     >
                         {matches.map((person, index) => (
                             <li
