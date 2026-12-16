@@ -5,7 +5,6 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import ErrorMessage, { type SearchError } from "@/components/ErrorMessage";
 import SongInfo from "@/components/SongInfo";
 import DatePicker from "@/components/DatePicker";
-import FamousSearch from "@/components/FamousSearch";
 import QuickPicks from "@/components/QuickPicks";
 import HeroTitles from "@/components/HeroTitles";
 import ChartStrip from "@/components/ChartStrip";
@@ -28,6 +27,7 @@ import { birthdayBeatOf, type Celebrity } from "@/lib/celebrities";
 import type { LookupSource } from "@/lib/lookupSource";
 import type { SongResult } from "@/lib/songResult";
 import { parseSharedResult, parseTrendBirthday, trendPageLink } from "@/lib/share";
+import { FAMOUS_PICK_EVENT, parseFamousPick } from "@/lib/famous";
 
 type BirthdayBeatsProps = {
     heroTitles: string[];
@@ -253,8 +253,34 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
     // set after search, which clears it
     const searchCelebrity = (pick: Celebrity, source: "famous-pick" | "famous-search") => {
         search(pick.birthday, source);
-        setCelebrity(pick);
+        setCelebrity({ name: pick.name, birthday: pick.birthday });
     };
+
+    // the header's famous birthday search (HeaderSearch). on this page a pick comes as a window event; the ref keeps
+    // the one listener on the latest searchCelebrity
+    const searchCelebrityRef = useRef(searchCelebrity);
+    useEffect(() => {
+        searchCelebrityRef.current = searchCelebrity;
+    });
+    useEffect(() => {
+        const onPick = (e: Event) => searchCelebrityRef.current((e as CustomEvent<Celebrity>).detail, "famous-search");
+        window.addEventListener(FAMOUS_PICK_EVENT, onPick);
+        return () => window.removeEventListener(FAMOUS_PICK_EVENT, onPick);
+    }, []);
+
+    // a header pick on /17 or About opens this page with only the person's Wikidata id (?famous=Q26876). the server
+    // says who that is, so no address can put any other name here, and the id leaves the address once it's read
+    const famousPick = trend || shared ? null : parseFamousPick(addressSearch);
+    const openedFamousPick = useRef<string | null>(null);
+    useEffect(() => {
+        if (!famousPick || openedFamousPick.current === famousPick) return;
+        openedFamousPick.current = famousPick;
+        window.history.replaceState(null, "", window.location.pathname);
+        fetch(`/api/famous?famous=${famousPick}`)
+            .then((response) => (response.ok ? response.json() : null))
+            .then((person: Celebrity | null) => person && searchCelebrityRef.current(person, "famous-search"))
+            .catch(() => {});
+    }, [famousPick]);
 
     const toggleView = () => {
         if (!birthday || !seventeenth) return;
@@ -597,9 +623,6 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
                         />
                     </div>
                 )}
-                {/* after the first result, under the song: the date picker comes first, and a famous birthday is the
-                    next thing to try. not on /17, which is about the person's own 17th birthday */}
-                {!trend && searched && <FamousSearch onPick={(pick) => searchCelebrity(pick, "famous-search")} />}
             </main>
         </div>
     );

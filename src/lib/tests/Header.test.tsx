@@ -10,7 +10,8 @@ import Header from "@/components/Header";
 // the header's link to the 17th birthday page, and how it marks that page as the one you're on.
 // the path is faked because there's no Next.js router in a test
 
-jest.mock("next/navigation", () => ({ usePathname: jest.fn() }));
+// the header's search needs a router for picks on other pages; HeaderSearch.test.tsx covers it
+jest.mock("next/navigation", () => ({ usePathname: jest.fn(), useRouter: jest.fn(() => ({ push: jest.fn() })) }));
 
 const onPage = (path: string) => jest.mocked(usePathname).mockReturnValue(path);
 
