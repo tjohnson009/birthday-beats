@@ -92,6 +92,15 @@
     --wall-fade: 8rem;
 }
 
+/* the phone band of titles under the page's content (TitleBand): soft at the screen's sides, and fading out toward
+   the content above it, so the titles seem to rise from the footer */
+.title-band {
+    mask-image:
+        linear-gradient(to right, transparent, black 10%, black 90%, transparent),
+        linear-gradient(to bottom, transparent, black 75%);
+    mask-composite: intersect;
+}
+
 @keyframes eq {
     0%,
     100% {
