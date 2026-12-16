@@ -78,7 +78,7 @@ export default function FamousSearch({ onPick }: { onPick: (person: Celebrity) =
                 aria-expanded={expanded}
                 aria-controls={`${id}-list`}
                 aria-activedescendant={expanded && active >= 0 ? `${id}-option-${active}` : undefined}
-                placeholder="Search a famous birthday"
+                placeholder="Search a celebrity's Birthday Beat"
                 value={query}
                 onFocus={() => setOpen(true)}
                 onChange={(event) => {
@@ -111,7 +111,8 @@ export default function FamousSearch({ onPick }: { onPick: (person: Celebrity) =
                         pick(matches[active]);
                     }
                 }}
-                className="min-h-12 w-full min-w-0 rounded-2xl border border-line bg-surface px-3 py-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+                // under 360px the hint drops to 15px to fit on one line. typed text stays 16px so iPhones don't zoom
+                className="min-h-12 w-full min-w-0 rounded-2xl border border-line bg-surface px-3 py-3 text-base max-[359px]:placeholder:text-[15px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
             />
             {expanded && (
                 <div className="absolute top-full right-4 left-4 mt-2 overflow-hidden rounded-2xl border border-line bg-surface shadow-lg">
