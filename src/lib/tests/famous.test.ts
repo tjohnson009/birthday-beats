@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { searchFamous, type FamousPerson } from "../famous";
+import { famousPickLink, findFamous, parseFamousPick, searchFamous, type FamousPerson } from "../famous";
 import people from "../../../data/famous.json";
 import { CELEBRITIES } from "../celebrities";
 import { FIRST_CHART_DATE, parseIsoDate, daysInMonth } from "../dates";
@@ -47,7 +47,30 @@ describe("famous name matching", () => {
             "tay",
         );
         expect(result).toHaveLength(8);
-        expect(result[0]).toEqual({ name: "Taylor 11", birthday: "1980-01-01", description: "performer" });
+        expect(result[0]).toEqual({
+            id: "Taylor 11",
+            name: "Taylor 11",
+            birthday: "1980-01-01",
+            description: "performer",
+        });
+    });
+});
+
+describe("a header pick on another page", () => {
+    it("finds one person by Wikidata id, with only the public fields", () => {
+        expect(findFamous(people, "Q26876")).toEqual({
+            id: "Q26876",
+            name: "Taylor Swift",
+            birthday: "1989-12-13",
+            description: expect.any(String),
+        });
+        expect(findFamous(people, "Q0")).toBeNull();
+    });
+
+    it("reads back only a Wikidata id from the address", () => {
+        expect(parseFamousPick(new URL(famousPickLink("Q26876"), "https://example.com").search)).toBe("Q26876");
+        for (const search of ["", "?famous=", "?famous=Taylor%20Swift", "?famous=Q", "?famous=Q12x", "?famous=q12"])
+            expect(parseFamousPick(search)).toBeNull();
     });
 });
 

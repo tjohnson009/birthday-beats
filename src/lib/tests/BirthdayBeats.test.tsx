@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import BirthdayBeats from "@/components/BirthdayBeats";
 import { buildStripData } from "@/lib/chartStrip";
 import type { SongResult } from "@/lib/songResult";
+import { FAMOUS_PICK_EVENT } from "@/lib/famous";
 
 // two famous birthdays on weeks the fake chart has. with only two, the quick picks always show both
 jest.mock("../celebrities", () => ({
@@ -809,106 +810,72 @@ describe("the text above the strip while Go looks up a song", () => {
     });
 });
 
-describe("famous birthday search", () => {
-    const input = () => screen.getByRole("combobox", { name: "Search famous birthdays" });
-    const searchBox = () => screen.queryByRole("combobox", { name: "Search famous birthdays" });
-    // the box only shows once a result is on screen. Go with the picker's own date (today) brings one up
-    const renderWithResult = async () => {
-        await renderPage();
-        go();
-        await song("If You Had My Love");
-    };
-    const result = { name: "Pat Example", birthday: "1985-07-15", description: "American performer" };
-    beforeEach(() => {
+// the famous birthday search lives in the header (HeaderSearch.test.tsx covers the box). the page shows a pick:
+// on this page one comes as a window event, and from /17 or About it comes as ?famous=<Wikidata id>
+describe("a famous birthday from the header search", () => {
+    const pat = { id: "Q1", name: "Pat Example", birthday: "1985-07-15", description: "American performer" };
+    const pickInHeader = (person: object) =>
+        act(() => {
+            window.dispatchEvent(new CustomEvent(FAMOUS_PICK_EVENT, { detail: person }));
+        });
+    const answerFamous = (person: object | null) => {
         global.fetch = jest.fn(async (url: RequestInfo | URL) =>
-            String(url).startsWith("/api/famous") ? answer([result]) : fakeFetch(url),
+            String(url).startsWith("/api/famous") ? answer(person) : fakeFetch(url),
         ) as unknown as typeof fetch;
-    });
-    it("stays hidden until the first result, then shows under the song", async () => {
-        await renderPage();
-        expect(searchBox()).toBeNull();
+    };
 
-        go();
-        const heading = await song("If You Had My Love");
-
-        expect(searchBox()).toBeTruthy();
-        expect(heading.compareDocumentPosition(input()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
-    it("shows under a friend's shared result too", async () => {
-        window.history.replaceState(null, "", "/?week=1985-07-13&year=1985&kind=born&share=1");
+    it("shows a pick made on this page under the person's name, with no Share", async () => {
         await renderPage();
+        await pickInHeader(pat);
         await song("A View To A Kill");
 
-        expect(searchBox()).toBeTruthy();
-    });
-    it("shows suggestions and picks with the keyboard through the celebrity flow", async () => {
-        await renderWithResult();
-        fireEvent.change(input(), { target: { value: "pat" } });
-        expect(await screen.findByRole("option", { name: /Pat Example/ })).toBeTruthy();
-        expect(screen.getByText("American performer")).toBeTruthy();
-        fireEvent.keyDown(input(), { key: "ArrowDown" });
-        expect(input().getAttribute("aria-activedescendant")).toBe(
-            screen.getByRole("option", { name: /Pat Example/ }).id,
-        );
-        fireEvent.keyDown(input(), { key: "Enter" });
-        await song("A View To A Kill");
         expect(screen.getByText("Pat Example's Birthday Beat · Jul 15, 1985")).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Share to your Story" })).toBeNull();
-        expect(screen.queryByRole("link", { name: "What was #1 on your 17th birthday?" })).toBeNull();
-        expect((input() as HTMLInputElement).value).toBe("");
-        expect(screen.queryByRole("listbox")).toBeNull();
+        expect(songRequests).toEqual(["/api/song?date=1985-07-15&source=famous-search"]);
     });
-    it("closes on Escape and blur, reopens and picks by click", async () => {
-        await renderWithResult();
-        fireEvent.change(input(), { target: { value: "pat" } });
-        await screen.findByRole("option", { name: /Pat Example/ });
-        fireEvent.keyDown(input(), { key: "Escape" });
-        expect(screen.queryByRole("listbox")).toBeNull();
-        fireEvent.keyDown(input(), { key: "ArrowUp" });
-        expect(screen.getByRole("option", { name: /Pat Example/ }).getAttribute("aria-selected")).toBe("true");
-        fireEvent.blur(input());
-        expect(screen.queryByRole("listbox")).toBeNull();
-        fireEvent.focus(input());
-        fireEvent.click(screen.getByRole("option", { name: /Pat Example/ }));
+
+    it("opens a pick made on another page, asks the server who it is, and takes the id out of the address", async () => {
+        answerFamous(pat);
+        window.history.replaceState(null, "", "/?famous=Q1");
+        await renderPage();
         await song("A View To A Kill");
+
+        expect(global.fetch).toHaveBeenCalledWith("/api/famous?famous=Q1");
         expect(screen.getByText("Pat Example's Birthday Beat · Jul 15, 1985")).toBeTruthy();
+        expect(window.location.search).toBe("");
+        expect(songRequests).toEqual(["/api/song?date=1985-07-15&source=famous-search"]);
     });
-    it("waits for two characters and reports a failed search", async () => {
-        await renderWithResult();
-        fireEvent.change(input(), { target: { value: "p" } });
-        await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+
+    it("loads the plain home page for an id the server doesn't know", async () => {
+        answerFamous(null);
+        window.history.replaceState(null, "", "/?famous=Q999");
+        await renderPage();
+        await act(async () => {});
+
+        expect(window.location.search).toBe("");
+        expect(songRequests).toEqual([]);
+        expect(screen.queryByText(/Birthday Beat ·/)).toBeNull();
+    });
+
+    it("ignores an address that isn't a Wikidata id, so it never reaches the server", async () => {
+        answerFamous(pat);
+        window.history.replaceState(null, "", "/?famous=Taylor%20Swift");
+        await renderPage();
+        await act(async () => {});
+
         expect((global.fetch as jest.Mock).mock.calls.some(([url]) => String(url).startsWith("/api/famous"))).toBe(
             false,
         );
-        global.fetch = jest.fn(async () => ({ ok: false })) as unknown as typeof fetch;
-        fireEvent.change(input(), { target: { value: "pat" } });
-        expect(await screen.findByText("Search is unavailable. Please try again.")).toBeTruthy();
-        expect(screen.queryByText(/No one found/)).toBeNull();
+        expect(songRequests).toEqual([]);
     });
-    it("is absent on the trend page, even after a result", async () => {
+
+    it("leaves /17 alone: its own page is about the person's 17th birthday", async () => {
+        answerFamous(pat);
+        window.history.replaceState(null, "", "/17?famous=Q1");
         await renderPage(true);
-        pickDate("1968-07-15");
-        go();
-        await song("A View To A Kill");
-        expect(searchBox()).toBeNull();
-    });
-    it("ignores stale answers and explains empty results", async () => {
-        let release: (value: unknown) => void = () => {};
-        global.fetch = jest.fn(async (url: RequestInfo | URL) => {
-            if (String(url).includes("q=pat"))
-                return new Promise((resolve) => {
-                    release = resolve;
-                });
-            if (String(url).startsWith("/api/famous")) return answer([]);
-            return fakeFetch(url);
-        }) as unknown as typeof fetch;
-        await renderWithResult();
-        fireEvent.change(input(), { target: { value: "pat" } });
-        await waitFor(() => expect(global.fetch).toHaveBeenCalledWith("/api/famous?q=pat", expect.anything()));
-        fireEvent.change(input(), { target: { value: "zz" } });
-        expect(await screen.findByText(/No one found/)).toBeTruthy();
-        await act(async () => release(answer([result])));
-        expect(screen.queryByRole("option", { name: /Pat Example/ })).toBeNull();
+        await act(async () => {});
+
+        expect(songRequests).toEqual([]);
     });
 });
 
@@ -954,19 +921,15 @@ describe("where each lookup came from", () => {
         await waitFor(() => expect(source(songRequests.at(-1))).toBe("today"));
     });
 
-    it("says famous-search for a pick from the search box", async () => {
-        global.fetch = jest.fn(async (url: RequestInfo | URL) =>
-            String(url).startsWith("/api/famous")
-                ? answer([{ name: "Pat Example", birthday: "1985-07-15", description: "American performer" }])
-                : fakeFetch(url),
-        ) as unknown as typeof fetch;
+    it("says famous-search for a pick from the header search", async () => {
         await renderPage();
-        go();
-        await song("If You Had My Love");
-        fireEvent.change(screen.getByRole("combobox", { name: "Search famous birthdays" }), {
-            target: { value: "pat" },
+        act(() => {
+            window.dispatchEvent(
+                new CustomEvent(FAMOUS_PICK_EVENT, {
+                    detail: { id: "Q1", name: "Pat Example", birthday: "1985-07-15", description: "performer" },
+                }),
+            );
         });
-        fireEvent.click(await screen.findByRole("option", { name: /Pat Example/ }));
         await song("A View To A Kill");
         expect(songRequests.at(-1)).toBe("/api/song?date=1985-07-15&source=famous-search");
     });
