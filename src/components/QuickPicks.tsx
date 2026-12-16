@@ -2,10 +2,11 @@ import { ReactElement, useSyncExternalStore } from "react";
 import { CELEBRITIES, type Celebrity } from "@/lib/celebrities";
 import { FIRST_CHART_DATE, formatShortDate, randomIsoDateBetween } from "@/lib/dates";
 import { pickRandom } from "@/lib/random";
+import type { LookupSource } from "@/lib/lookupSource";
 
 type QuickPicksProps = {
     today: string;
-    onPick: (date: string) => void;
+    onPick: (date: string, source: Extract<LookupSource, "surprise" | "today">) => void;
     onPickCelebrity: (celebrity: Celebrity) => void;
 };
 
@@ -26,8 +27,8 @@ export default function QuickPicks({ today, onPick, onPickCelebrity }: QuickPick
     );
 
     const picks = [
-        { label: "Surprise me", pick: () => onPick(randomIsoDateBetween(FIRST_CHART_DATE, today)) },
-        { label: "Today", pick: () => onPick(today) },
+        { label: "Surprise me", pick: () => onPick(randomIsoDateBetween(FIRST_CHART_DATE, today), "surprise") },
+        { label: "Today", pick: () => onPick(today, "today") },
         ...celebrities.map((celebrity) => ({
             label: `${celebrity.name} · ${formatShortDate(celebrity.birthday)}`,
             pick: () => onPickCelebrity(celebrity),

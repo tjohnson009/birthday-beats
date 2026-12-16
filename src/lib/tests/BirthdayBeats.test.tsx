@@ -160,7 +160,7 @@ describe("famous birthday picks", () => {
         expect(screen.getByText("Pat Example's Birthday Beat · Jul 15, 1985")).toBeTruthy();
         expect(share()).toBeNull();
         expect(invitation()).toBeNull();
-        expect(songRequests).toEqual(["/api/song?date=1985-07-15"]);
+        expect(songRequests).toEqual(["/api/song?date=1985-07-15&source=famous-pick"]);
     });
 
     it("drops the name once the person looks up a date of their own", async () => {
@@ -240,7 +240,7 @@ describe("the 17th birthday from the home page", () => {
         go();
 
         expect(await song("A View To A Kill")).toBeTruthy();
-        expect(songRequests).toEqual(["/api/song?date=1985-07-15"]);
+        expect(songRequests).toEqual(["/api/song?date=1985-07-15&source=go-17th"]);
         expect(screen.getByRole("button", { name: "Back to the day you were born" })).toBeTruthy();
     });
 
@@ -253,7 +253,7 @@ describe("the 17th birthday from the home page", () => {
 
         go();
         expect(await song("A View To A Kill")).toBeTruthy();
-        expect(songRequests).toEqual(["/api/song?date=1985-07-15"]);
+        expect(songRequests).toEqual(["/api/song?date=1985-07-15&source=go-17th"]);
     });
 
     it("ignores a birthday on /17 that isn't a real date in the picker's range", async () => {
@@ -367,7 +367,7 @@ describe("the chart strip waits for Go", () => {
         expect(await song("If You Had My Love")).toBeTruthy();
         // the strip slides over once the new song is on screen
         await waitFor(() => expect(stripSays()).toMatch(/^June 12, 1999: If You Had My Love/));
-        expect(songRequests.at(-1)).toBe("/api/song?date=1999-06-14");
+        expect(songRequests.at(-1)).toBe("/api/song?date=1999-06-14&source=go");
     });
 
     it("shows up on the shared week when a shared link opens a result", async () => {
@@ -480,7 +480,7 @@ describe("a tap on the strip's week already showing", () => {
         await waitForStripToSettle();
 
         expect(songRequests).toHaveLength(requestsAfterGo);
-        expect(songRequests.at(-1)).toBe("/api/song?date=1999-06-14");
+        expect(songRequests.at(-1)).toBe("/api/song?date=1999-06-14&source=go");
         expect(screen.getByRole("button", { name: "Share to your Story" })).toBeTruthy();
     });
 
@@ -811,14 +811,38 @@ describe("the text above the strip while Go looks up a song", () => {
 
 describe("famous birthday search", () => {
     const input = () => screen.getByRole("combobox", { name: "Search famous birthdays" });
+    const searchBox = () => screen.queryByRole("combobox", { name: "Search famous birthdays" });
+    // the box only shows once a result is on screen. Go with the picker's own date (today) brings one up
+    const renderWithResult = async () => {
+        await renderPage();
+        go();
+        await song("If You Had My Love");
+    };
     const result = { name: "Pat Example", birthday: "1985-07-15", description: "American performer" };
     beforeEach(() => {
         global.fetch = jest.fn(async (url: RequestInfo | URL) =>
             String(url).startsWith("/api/famous") ? answer([result]) : fakeFetch(url),
         ) as unknown as typeof fetch;
     });
-    it("shows suggestions and picks with the keyboard through the celebrity flow", async () => {
+    it("stays hidden until the first result, then shows under the song", async () => {
         await renderPage();
+        expect(searchBox()).toBeNull();
+
+        go();
+        const heading = await song("If You Had My Love");
+
+        expect(searchBox()).toBeTruthy();
+        expect(heading.compareDocumentPosition(input()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+    it("shows under a friend's shared result too", async () => {
+        window.history.replaceState(null, "", "/?week=1985-07-13&year=1985&kind=born&share=1");
+        await renderPage();
+        await song("A View To A Kill");
+
+        expect(searchBox()).toBeTruthy();
+    });
+    it("shows suggestions and picks with the keyboard through the celebrity flow", async () => {
+        await renderWithResult();
         fireEvent.change(input(), { target: { value: "pat" } });
         expect(await screen.findByRole("option", { name: /Pat Example/ })).toBeTruthy();
         expect(screen.getByText("American performer")).toBeTruthy();
@@ -835,7 +859,7 @@ describe("famous birthday search", () => {
         expect(screen.queryByRole("listbox")).toBeNull();
     });
     it("closes on Escape and blur, reopens and picks by click", async () => {
-        await renderPage();
+        await renderWithResult();
         fireEvent.change(input(), { target: { value: "pat" } });
         await screen.findByRole("option", { name: /Pat Example/ });
         fireEvent.keyDown(input(), { key: "Escape" });
@@ -850,7 +874,7 @@ describe("famous birthday search", () => {
         expect(screen.getByText("Pat Example's Birthday Beat · Jul 15, 1985")).toBeTruthy();
     });
     it("waits for two characters and reports a failed search", async () => {
-        await renderPage();
+        await renderWithResult();
         fireEvent.change(input(), { target: { value: "p" } });
         await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
         expect((global.fetch as jest.Mock).mock.calls.some(([url]) => String(url).startsWith("/api/famous"))).toBe(
@@ -861,9 +885,12 @@ describe("famous birthday search", () => {
         expect(await screen.findByText("Search is unavailable. Please try again.")).toBeTruthy();
         expect(screen.queryByText(/No one found/)).toBeNull();
     });
-    it("is absent on the trend page", async () => {
+    it("is absent on the trend page, even after a result", async () => {
         await renderPage(true);
-        expect(screen.queryByRole("combobox", { name: "Search famous birthdays" })).toBeNull();
+        pickDate("1968-07-15");
+        go();
+        await song("A View To A Kill");
+        expect(searchBox()).toBeNull();
     });
     it("ignores stale answers and explains empty results", async () => {
         let release: (value: unknown) => void = () => {};
@@ -875,12 +902,95 @@ describe("famous birthday search", () => {
             if (String(url).startsWith("/api/famous")) return answer([]);
             return fakeFetch(url);
         }) as unknown as typeof fetch;
-        await renderPage();
+        await renderWithResult();
         fireEvent.change(input(), { target: { value: "pat" } });
         await waitFor(() => expect(global.fetch).toHaveBeenCalledWith("/api/famous?q=pat", expect.anything()));
         fireEvent.change(input(), { target: { value: "zz" } });
         expect(await screen.findByText(/No one found/)).toBeTruthy();
         await act(async () => release(answer([result])));
         expect(screen.queryByRole("option", { name: /Pat Example/ })).toBeNull();
+    });
+});
+
+// the song route saves each lookup with where it came from, so the stats can tell a date someone picked from a
+// famous birthday, a random date, or a friend's shared link
+describe("where each lookup came from", () => {
+    const source = (url: string | undefined) => new URLSearchParams(url?.split("?")[1]).get("source");
+    const pick = (label: string | RegExp) => fireEvent.click(screen.getByRole("button", { name: label }));
+
+    it("says go for a date picked on the home page", async () => {
+        await renderPage();
+        pickDate("1985-07-15");
+        go();
+        await song("A View To A Kill");
+        expect(source(songRequests.at(-1))).toBe("go");
+    });
+
+    it("says go on /17 when the 17th birthday is still to come, since Go looks up the birthday itself", async () => {
+        await renderPage(true);
+        pickDate("2015-01-01");
+        go();
+        await song("If You Had My Love");
+        expect(songRequests.at(-1)).toBe("/api/song?date=2015-01-01&source=go");
+    });
+
+    it("says switch for the /17 switch back to the birthday", async () => {
+        await renderPage(true);
+        pickDate("1968-07-15");
+        go();
+        await song("A View To A Kill");
+        pick("Back to the day you were born");
+        await song("This Guy's In Love With You");
+        expect(songRequests.at(-1)).toBe("/api/song?date=1968-07-15&source=switch");
+    });
+
+    it("says surprise and today for those picks", async () => {
+        await renderPage();
+        pick("Surprise me");
+        await waitFor(() => expect(source(songRequests.at(-1))).toBe("surprise"));
+        cleanup();
+        await renderPage();
+        pick("Today");
+        await waitFor(() => expect(source(songRequests.at(-1))).toBe("today"));
+    });
+
+    it("says famous-search for a pick from the search box", async () => {
+        global.fetch = jest.fn(async (url: RequestInfo | URL) =>
+            String(url).startsWith("/api/famous")
+                ? answer([{ name: "Pat Example", birthday: "1985-07-15", description: "American performer" }])
+                : fakeFetch(url),
+        ) as unknown as typeof fetch;
+        await renderPage();
+        go();
+        await song("If You Had My Love");
+        fireEvent.change(screen.getByRole("combobox", { name: "Search famous birthdays" }), {
+            target: { value: "pat" },
+        });
+        fireEvent.click(await screen.findByRole("option", { name: /Pat Example/ }));
+        await song("A View To A Kill");
+        expect(songRequests.at(-1)).toBe("/api/song?date=1985-07-15&source=famous-search");
+    });
+
+    it("says shared for a friend's shared link", async () => {
+        window.history.replaceState(null, "", "/?week=1985-07-13&year=1985&kind=born&share=1");
+        await renderPage();
+        await song("A View To A Kill");
+        expect(songRequests).toEqual(["/api/song?date=1985-07-13&source=shared"]);
+    });
+
+    it("says retry for Try again after a failed lookup", async () => {
+        let fail = true;
+        global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+            if (fail && String(input).startsWith("/api/song")) throw new TypeError("Failed to fetch");
+            return fakeFetch(input);
+        }) as unknown as typeof fetch;
+        await renderPage();
+        pickDate("1985-07-15");
+        go();
+        await screen.findByText("Can't reach Birthday Beats");
+        fail = false;
+        pick("Try again");
+        await song("A View To A Kill");
+        expect(songRequests.at(-1)).toBe("/api/song?date=1985-07-15&source=retry");
     });
 });

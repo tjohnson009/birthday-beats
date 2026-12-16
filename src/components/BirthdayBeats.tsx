@@ -25,6 +25,7 @@ import {
 } from "@/lib/dates";
 import { weekForDate, type StripData } from "@/lib/chartStrip";
 import { birthdayBeatOf, type Celebrity } from "@/lib/celebrities";
+import type { LookupSource } from "@/lib/lookupSource";
 import type { SongResult } from "@/lib/songResult";
 import { parseSharedResult, parseTrendBirthday, trendPageLink } from "@/lib/share";
 
@@ -171,8 +172,8 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
         setFinding(null);
     };
 
-    // looks up one date for Go or the switch, and shows it as the given view
-    const showSong = async (lookupDate: string, nextView: BirthdayView) => {
+    // looks up one date for Go or the switch, and shows it as the given view. source goes along for the stats
+    const showSong = async (lookupDate: string, nextView: BirthdayView, source: LookupSource) => {
         cancelSongLoad();
         const controller = new AbortController();
         songRequest.current = controller;
@@ -184,7 +185,9 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
         setView(nextView);
         lastLookup.current = { date: lookupDate, view: nextView };
         try {
-            const response = await fetch(`/api/song?date=${lookupDate}`, { signal: controller.signal });
+            const response = await fetch(`/api/song?date=${lookupDate}&source=${source}`, {
+                signal: controller.signal,
+            });
 
             if (!response.ok) {
                 setError(await toSearchError(response, lookupDate));
@@ -214,7 +217,7 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
         const controller = new AbortController();
         songRequest.current = controller;
         lastLookup.current = { date: shared.week, view: shared.kind };
-        fetch(`/api/song?date=${shared.week}`, { signal: controller.signal })
+        fetch(`/api/song?date=${shared.week}&source=shared`, { signal: controller.signal })
             .then(async (response) => {
                 if (!response.ok) return setError(await toSearchError(response, shared.week));
                 const result: SongResult = await response.json();
@@ -235,19 +238,21 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
     };
 
     // leaves datePicked alone, so a failed lookup brings the Press Go note back
-    const search = (searchDate: string) => {
+    const search = (searchDate: string, source: LookupSource) => {
         leaveSharedResult();
         setCelebrity(null);
         setDate(searchDate);
         setBirthday(searchDate);
         savedResults.current = {};
         const nextView = goView(searchDate);
-        showSong(nextView === "seventeen" ? nthBirthday(searchDate, TREND_AGE) : searchDate, nextView);
+        // a Go on /17 looks up the 17th birthday, so its date is 17 years after the person's birthday
+        const savedAs = source === "go" && nextView === "seventeen" ? "go-17th" : source;
+        showSong(nextView === "seventeen" ? nthBirthday(searchDate, TREND_AGE) : searchDate, nextView, savedAs);
     };
 
     // set after search, which clears it
-    const searchCelebrity = (pick: Celebrity) => {
-        search(pick.birthday);
+    const searchCelebrity = (pick: Celebrity, source: "famous-pick" | "famous-search") => {
+        search(pick.birthday, source);
         setCelebrity(pick);
     };
 
@@ -256,7 +261,7 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
         const next = view === "born" ? "seventeen" : "born";
         const nextDate = next === "seventeen" ? seventeenth : birthday;
         const saved = savedResults.current[next];
-        if (!saved) return showSong(nextDate, next);
+        if (!saved) return showSong(nextDate, next, "switch");
         cancelSongLoad();
         setError(null);
         setStripDate(nextDate);
@@ -340,11 +345,11 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
         setCelebrity(null);
     };
 
-    const surprise = () => search(randomIsoDateBetween(FIRST_CHART_DATE, today));
+    const surprise = () => search(randomIsoDateBetween(FIRST_CHART_DATE, today), "surprise");
 
     const onDateSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        search(selectedDate);
+        search(selectedDate, "go");
     };
 
     return (
@@ -352,7 +357,6 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
             {/* isolate: the title wall's -z-10 stays behind everything in main, but no further back than main */}
             <main className="relative isolate flex flex-col flex-1 items-center justify-center w-full py-8 gap-6">
                 <HeroTitles titles={heroTitles} searched={searched} />
-                {!trend && <FamousSearch onPick={searchCelebrity} />}
 
                 {/* intro: fades and slides up, collapsing its space, once the first search is submitted */}
                 <div
@@ -432,7 +436,11 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
                     )}
                     {/* none of the picks is the person's own birthday, so the trend page leaves them out */}
                     {!searched && !trend && (
-                        <QuickPicks today={today} onPick={search} onPickCelebrity={searchCelebrity} />
+                        <QuickPicks
+                            today={today}
+                            onPick={search}
+                            onPickCelebrity={(pick) => searchCelebrity(pick, "famous-pick")}
+                        />
                     )}
                 </form>
 
@@ -574,20 +582,24 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
                         </div>
                     )}
                 </div>
-                <div className="error">
-                    {error && (
+                {/* only there with an error, so an empty box doesn't add a gap above the famous birthday search */}
+                {error && (
+                    <div className="error">
                         <ErrorMessage
                             error={error}
                             onRetry={() =>
                                 lastLookup.current
-                                    ? showSong(lastLookup.current.date, lastLookup.current.view)
-                                    : search(selectedDate)
+                                    ? showSong(lastLookup.current.date, lastLookup.current.view, "retry")
+                                    : search(selectedDate, "retry")
                             }
-                            onTryDate={search}
+                            onTryDate={(date) => search(date, "suggested")}
                             onSurprise={surprise}
                         />
-                    )}
-                </div>
+                    </div>
+                )}
+                {/* after the first result, under the song: the date picker comes first, and a famous birthday is the
+                    next thing to try. not on /17, which is about the person's own 17th birthday */}
+                {!trend && searched && <FamousSearch onPick={(pick) => searchCelebrity(pick, "famous-search")} />}
             </main>
         </div>
     );

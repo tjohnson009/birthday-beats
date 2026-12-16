@@ -3,6 +3,7 @@ import { getNumberOneSongForDate } from "@/lib/billboard";
 import { lookupYoutubeVideoForSong } from "@/lib/youtube";
 import { getSongDetails } from "@/lib/songCache";
 import { logSearch } from "@/lib/events";
+import { parseLookupSource } from "@/lib/lookupSource";
 import type { SongResult } from "@/lib/songResult";
 
 export async function GET(request: NextRequest) {
@@ -11,6 +12,7 @@ export async function GET(request: NextRequest) {
     // mode=peek only reads the cache (the strip uses it on every stop); source=strip keeps strip stops out of the stats
     const peek = params.get("mode") === "peek";
     const fromStrip = params.get("source") === "strip";
+    const source = parseLookupSource(params.get("source"));
     const visitor =
         request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
 
@@ -21,7 +23,7 @@ export async function GET(request: NextRequest) {
     const logAttempt = async (found: boolean) => {
         if (fromStrip) return;
         try {
-            await logSearch(date, found);
+            await logSearch(date, found, source);
         } catch (error) {
             console.error("Event log failed:", error);
         }

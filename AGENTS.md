@@ -52,7 +52,9 @@ and `.env.local` stay at the project root.
 - `data/famous.json`: searchable famous birthdays
 - `data/famous-excludes.json`: manual exclusions by Wikidata id
 - `src/app/api/famous/route.ts` + `src/lib/famous.ts`: local name search and normalized results
-- `src/components/FamousSearch.tsx`: home-page birthday search combobox
+- `src/components/FamousSearch.tsx`: famous birthday search combobox, under the song once a result is on screen
+- `src/lib/lookupSource.ts`: where each saved song lookup came from (the `events` table's `source` column), so the
+  stats can keep to dates people picked for themselves
 
 ## Key Decisions & Constraints
 
