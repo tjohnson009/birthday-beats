@@ -9,6 +9,10 @@ type Binding = Record<string, { value: string }>;
 type Person = { id: string; name: string; description: string; birthday: string; fame: number };
 const cutoff = 40;
 const limit = 4000;
+// the site is about the US charts, and plenty of big American names (NFL quarterbacks, country singers) are covered
+// by only 15 to 40 Wikipedias, short of the worldwide cutoff. so every American with at least this many sitelinks
+// is kept too, on top of the worldwide top 4,000
+const americanCutoff = 15;
 const today = new Date().toISOString().slice(0, 10);
 const excludes: string[] = JSON.parse(await fs.readFile("data/famous-excludes.json", "utf8"));
 const charts: { date: string }[] = JSON.parse(await fs.readFile("data/number-ones.json", "utf8"));
@@ -56,7 +60,24 @@ const curated = await query(`SELECT DISTINCT ?item WHERE {
     VALUES ?name { ${CELEBRITIES.flatMap((person) => ["en", "mul"].map((language) => `${JSON.stringify(person.name)}@${language}`)).join(" ")} }
     ?item (rdfs:label|skos:altLabel) ?name; wdt:P31 wd:Q5 .
 }`);
+// one query per band of sitelinks: a single query for every American times out
+const americanBands = [15, 16, 17, 18, 19, 20, 23, 26, 30, 35, 40, 45, 60, 100000];
+const americans = new Set<string>();
+for (let band = 0; band < americanBands.length - 1; band++) {
+    const [low, high] = [americanBands[band], americanBands[band + 1]];
+    const rows = await query(
+        `SELECT DISTINCT ?item WHERE { ?item wikibase:sitelinks ?links . hint:Prior hint:rangeSafe true . FILTER(?links >= ${low} && ?links < ${high}) ?item wdt:P31 wd:Q5; wdt:P27 wd:Q30; wdt:P569 ?dob . FILTER(?dob >= "${FIRST_CHART_DATE}T00:00:00Z"^^xsd:dateTime && ?dob <= "${today}T23:59:59Z"^^xsd:dateTime) }`,
+    );
+    for (const row of rows) americans.add(row.item.value);
+}
+console.log(`Americans with at least ${americanCutoff} sitelinks: ${americans.size}`);
 const candidateIds = new Set(candidates.map((row) => row.item.value));
+for (const item of americans) {
+    if (!candidateIds.has(item)) {
+        candidates.push({ item: { value: item } });
+        candidateIds.add(item);
+    }
+}
 for (const row of curated) {
     if (!candidateIds.has(row.item.value)) {
         candidates.push(row);
@@ -141,14 +162,18 @@ for (let offset = 0; offset < candidates.length; offset += 300) {
 const missing = CELEBRITIES.filter((person) => !merged.has(person.name));
 if (missing.length) throw new Error(`Curated people not resolved: ${missing.map((person) => person.name).join(", ")}`);
 people.sort((a, b) => b.fame - a.fame || a.name.localeCompare(b.name));
-const kept = people.slice(0, limit);
+const kept = people.filter(
+    (person, rank) => rank < limit || americans.has(`http://www.wikidata.org/entity/${person.id}`),
+);
 for (const pick of CELEBRITIES) {
     const person = people.find((person) => person.name === pick.name && person.birthday === pick.birthday)!;
     if (!kept.some((entry) => entry.id === person.id)) kept.push(person);
 }
 if (kept.length < 3000) throw new Error("Too few eligible people; review the query before publishing");
-const output = JSON.stringify(kept, null, 4) + "\n";
-if (Buffer.byteLength(output) > 1000000) throw new Error("Dataset exceeds 1 MB");
+kept.sort((a, b) => b.fame - a.fame || a.name.localeCompare(b.name));
+// one person per line: about half the size of indented JSON, and a rebuild still diffs person by person
+const output = `[\n${kept.map((person) => JSON.stringify(person)).join(",\n")}\n]\n`;
+if (Buffer.byteLength(output) > 3000000) throw new Error("Dataset exceeds 3 MB");
 await fs.writeFile("data/famous.json", output);
 const report = {
     generated: today,
@@ -156,6 +181,7 @@ const report = {
     rankedWikipediaSitelinksCutoff: people[Math.min(limit, people.length) - 1].fame,
     wikipediaSitelinksCutoff: Math.min(...kept.map((person) => person.fame)),
     kept: kept.length,
+    keptBeyondTheWorldwideTop: kept.filter((person) => !people.slice(0, limit).includes(person)).length,
     disputed,
     excluded,
     handPickedMerged: merged.size,
