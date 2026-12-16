@@ -1855,13 +1855,6 @@
         "fame": 89
     },
     {
-        "id": "Q273055",
-        "name": "R. Kelly",
-        "description": "American singer-songwriter and record producer (born 1967)",
-        "birthday": "1967-01-08",
-        "fame": 89
-    },
-    {
         "id": "Q16986436",
         "name": "Sanna Marin",
         "description": "Prime Minister of Finland from 2019 to 2023",
@@ -6150,13 +6143,6 @@
         "name": "Saif Ali Khan",
         "description": "Indian film actor and producer",
         "birthday": "1970-08-16",
-        "fame": 67
-    },
-    {
-        "id": "Q216936",
-        "name": "Sean Combs",
-        "description": "American rapper and producer",
-        "birthday": "1969-11-04",
         "fame": 67
     },
     {
@@ -27997,6 +27983,20 @@
         "name": "Simone Zaza",
         "description": "Italian association football player",
         "birthday": "1991-06-25",
+        "fame": 45
+    },
+    {
+        "id": "Q155203",
+        "name": "Sophie, Duchess of Edinburgh",
+        "description": "British Royal, wife of Prince Edward, Duke of Edinburgh",
+        "birthday": "1965-01-20",
+        "fame": 45
+    },
+    {
+        "id": "Q259913",
+        "name": "Spike Jonze",
+        "description": "American filmmaker (born 1969)",
+        "birthday": "1969-10-22",
         "fame": 45
     },
     {
