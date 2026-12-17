@@ -33,9 +33,11 @@ const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 const buttonBase = `inline-flex w-full items-center justify-center rounded-2xl text-center font-medium leading-tight ${focusRing}`;
 const mainLook = `${buttonBase} min-h-12 px-4 py-3 bg-brand-blue text-base text-white`;
 const mainButton = `${mainLook} hover:cursor-pointer hover:bg-brand-blue/90`;
-// Share picture before its picture has loaded: faded, with no hover, so it doesn't look ready
+// Share picture and Send to a friend before the picture has loaded: faded, with no hover, so they don't look ready
 const waitingButton = `${mainLook} opacity-60`;
-const plainButton = `${buttonBase} min-h-11 px-2 py-2 border border-line bg-surface text-sm hover:cursor-pointer hover:border-brand-blue`;
+const plainLook = `${buttonBase} min-h-11 px-2 py-2 border border-line bg-surface text-sm`;
+const plainButton = `${plainLook} hover:cursor-pointer hover:border-brand-blue`;
+const waitingPlainButton = `${plainLook} opacity-60`;
 const doneButton = `${buttonBase} min-h-11 px-2 py-2 border border-brand-green bg-surface text-sm hover:cursor-pointer`;
 
 // Instagram's close X and menu sit right above the page, and an iPhone has its notch and home bar, so the sheet
@@ -132,7 +134,7 @@ export default function ShareSheet({ week, year, kind, title, artist, onClose }:
     );
     // the picture's style and color, picked below it
     const [look, setLook] = useState<ShareLook>(DEFAULT_LOOK);
-    // the preview, Save picture, and Share picture all use this one address
+    // the preview, saving, and both share buttons use this one address
     const imagePath = shareImagePath(week, year, kind, look);
     // the last address the preview finished loading. after a new look, the old picture shows faded until then
     const [loadedPath, setLoadedPath] = useState<string | null>(null);
@@ -144,19 +146,24 @@ export default function ShareSheet({ week, year, kind, title, artist, onClose }:
     const resultUrl = sharedResultUrl(week, year, kind, window.location.origin);
     const fileName = kind === "seventeen" ? "my-2027-song.jpg" : "my-birthday-song.jpg";
     const onIPhone = screen === "iphone-instagram" || screen === "iphone";
-    // phones can hand the picture to the share menu. not from Instagram's Android browser, which has none, and
-    // not from a computer, where saving the file is the useful thing. asked with an empty file, so the main
-    // button is right from the start and doesn't jump when the real picture arrives
+    // the picture is what gets shared, wherever the browser can hand a file to the share menu: phones and most
+    // computers, not Instagram's Android browser, which has none. asked with an empty file, so the buttons are
+    // right from the start and don't jump when the real picture arrives
     const [canShareFiles, setCanShareFiles] = useState(
         () =>
-            (onIPhone || screen === "android") &&
+            screen !== "android-instagram" &&
+            typeof navigator.share === "function" &&
             navigator.canShare?.({ files: [new File([], fileName, { type: "image/jpeg" })] }) === true,
     );
+    // phones share the picture for a Story; computers keep Save picture to move it to a phone
+    const showSharePicture = screen !== "computer" && canShareFiles;
     const [canShareLink] = useState(() => typeof navigator.share === "function");
-    // the fetched picture, with the address it came from: a new look drops the old one at once, so Share
-    // picture waits for the new picture instead of sending the old one
+    // the fetched picture, with the address it came from: a new look drops the old one at once, so both
+    // share buttons wait for the new picture instead of sending the old one
     const [fetched, setFetched] = useState<{ path: string; file: File } | null>(null);
     const file = fetched?.path === imagePath ? fetched.file : null;
+    // this browser can share the picture, but it hasn't arrived yet
+    const pictureLoading = canShareFiles && !file;
     // a phone's clipboard holds one thing, so "Link copied" only shows while the link is that thing
     const [lastCopied, setLastCopied] = useState<"link" | "song" | null>(null);
     const [linkFailed, setLinkFailed] = useState(false);
@@ -170,8 +177,8 @@ export default function ShareSheet({ week, year, kind, title, artist, onClose }:
     }, []);
 
     // fetched ahead of time: the share menu only opens when the tap calls it right away. if the picture
-    // can't be had, the sheet falls back to saving it. a new look stops the old fetch, so a slow old picture
-    // can't land after the new one
+    // can't be had, Send to a friend uses the link alone. a new look stops the old fetch, so a slow old
+    // picture can't land after the new one
     useEffect(() => {
         if (!canShareFiles) return;
         const controller = new AbortController();
@@ -220,10 +227,17 @@ export default function ShareSheet({ week, year, kind, title, artist, onClose }:
         }
     };
 
-    // the link alone, so the chat shows the page's preview
+    // a chat gets the picture, with the question and link as its caption. the link rides in the text, not as a
+    // url, so it isn't a separate item the app can pick instead. where the picture can't be shared, the link
+    // alone, so the chat shows the page's preview
     const sendToFriend = async () => {
+        if (pictureLoading) return; // waits for the picture, like Share picture, so it never goes out without it
         try {
-            await navigator.share({ url: link, text: friendShareText(kind) });
+            await navigator.share(
+                file
+                    ? { files: [file], text: `${friendShareText(kind)}\n${link}` }
+                    : { url: link, text: friendShareText(kind) },
+            );
         } catch {}
     };
 
@@ -240,7 +254,7 @@ export default function ShareSheet({ week, year, kind, title, artist, onClose }:
                 </a>
                 <p className="text-xs text-muted">Instagram&apos;s browser here can&apos;t save pictures.</p>
             </div>
-        ) : canShareFiles ? (
+        ) : showSharePicture ? (
             // shows right away, waiting until the picture is in hand (a tap does nothing until then)
             <button
                 type="button"
@@ -369,7 +383,12 @@ export default function ShareSheet({ week, year, kind, title, artist, onClose }:
                 </div>
 
                 {canShareLink && (
-                    <button type="button" onClick={sendToFriend} className={plainButton}>
+                    <button
+                        type="button"
+                        onClick={sendToFriend}
+                        aria-disabled={pictureLoading ? true : undefined}
+                        className={pictureLoading ? waitingPlainButton : plainButton}
+                    >
                         Send to a friend
                     </button>
                 )}

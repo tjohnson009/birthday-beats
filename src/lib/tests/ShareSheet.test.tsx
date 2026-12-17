@@ -121,7 +121,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-    // the story picture, fetched ahead of the tap for Share picture
+    // the story picture, fetched ahead of the tap for either share button
     global.fetch = jest.fn(async () => ({
         ok: true,
         blob: async () => new Blob(["jpeg"], { type: "image/jpeg" }),
@@ -355,6 +355,17 @@ describe("ShareSheet screens", () => {
     });
 });
 
+describe("ShareSheet without a share menu", () => {
+    it("a computer keeps Save picture and Copy link, without fetching a file for sharing", async () => {
+        await openSheet({ ...PHONES.E, share: false });
+
+        expect(link("Save picture")).toBeTruthy();
+        expect(button("Copy link")).toBeTruthy();
+        expect(noButton("Send to a friend")).toBeNull();
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+});
+
 describe("ShareSheet clipboard", () => {
     it("says Link copied only after the link was copied", async () => {
         await openSheet(PHONES.B);
@@ -583,14 +594,101 @@ describe("ShareSheet share menu", () => {
         await act(async () => {});
     });
 
-    it("Send to a friend sends the link and the question, no picture", async () => {
-        await openSheet(PHONES.D);
+    it.each(["A", "B", "D", "E"] as const)(
+        "%s: Send to a friend sends the picture and link right in the tap",
+        async (key) => {
+            await openSheet(PHONES[key]);
 
-        await act(async () => fireEvent.click(button("Send to a friend")));
+            fireEvent.click(button("Send to a friend"));
 
-        expect(share).toHaveBeenCalledWith({ url: LINK, text: "What was #1 on your 17th birthday?" });
-        expect(Object.keys(share.mock.calls[0][0]).sort()).toEqual(["text", "url"]);
+            expect(share).toHaveBeenCalledTimes(1);
+            expect(share).toHaveBeenCalledWith({
+                files: [expect.any(File)],
+                text: `What was the #1 song on your 17th birthday?\n${LINK}`,
+            });
+            const sent: File = share.mock.calls[0][0].files[0];
+            expect([sent.name, sent.type]).toEqual(["my-2027-song.jpg", "image/jpeg"]);
+            await act(async () => {});
+        },
+    );
+
+    it.each([
+        ["computer without file sharing", { ...PHONES.E, files: false }],
+        ["Instagram on Android", { ...PHONES.C, share: true, files: true }],
+        ["phone without file sharing", { ...PHONES.B, files: false }],
+    ] as const)("%s: Send to a friend keeps the link-only payload", async (_, phone) => {
+        await openSheet(phone);
+
+        expect(global.fetch).not.toHaveBeenCalled();
+        fireEvent.click(button("Send to a friend"));
+
+        expect(share).toHaveBeenCalledWith({ url: LINK, text: "What was the #1 song on your 17th birthday?" });
+        expect(button("Send to a friend").getAttribute("aria-disabled")).toBeNull();
+        await act(async () => {});
     });
+
+    it.each([
+        ["B", "fetch fails"],
+        ["B", "HTTP error"],
+        ["B", "real file rejected"],
+        ["E", "fetch fails"],
+        ["E", "HTTP error"],
+        ["E", "real file rejected"],
+    ] as const)("%s: Send to a friend sends only the link when %s", async (key, failure) => {
+        let arrive = () => {};
+        global.fetch = jest.fn(
+            () =>
+                new Promise((resolve, reject) => {
+                    arrive = () =>
+                        failure === "fetch fails"
+                            ? reject(new Error("offline"))
+                            : resolve({ ok: failure !== "HTTP error", blob: async () => new Blob(["jpeg"]) });
+                }),
+        ) as unknown as typeof fetch;
+        await openSheet(PHONES[key]);
+        if (failure === "real file rejected") canShare.mockReturnValue(false);
+        await act(async () => arrive());
+
+        fireEvent.click(button("Send to a friend"));
+
+        expect(share).toHaveBeenCalledWith({ url: LINK, text: "What was the #1 song on your 17th birthday?" });
+        expect(button("Send to a friend").getAttribute("aria-disabled")).toBeNull();
+        await act(async () => {});
+    });
+
+    it.each(["B", "E"] as const)(
+        "%s: Send to a friend waits for the picture: same label, faded, no hover, and a tap does nothing",
+        async (key) => {
+            let arrive = () => {};
+            global.fetch = jest.fn(
+                () =>
+                    new Promise((resolve) => {
+                        arrive = () => resolve({ ok: true, blob: async () => new Blob(["jpeg"]) });
+                    }),
+            ) as unknown as typeof fetch;
+            await openSheet(PHONES[key]);
+
+            const waiting = button("Send to a friend");
+            expect(waiting.getAttribute("aria-disabled")).toBe("true");
+            expect(waiting.className).toMatch(/\bopacity-60\b/);
+            expect(waiting.className).not.toMatch(/hover:/);
+            fireEvent.click(waiting);
+            expect(share).not.toHaveBeenCalled();
+
+            await act(async () => arrive());
+
+            const ready = button("Send to a friend");
+            expect(ready.getAttribute("aria-disabled")).toBeNull();
+            expect(ready.className).not.toMatch(/\bopacity-60\b/);
+            expect(ready.className).toMatch(/hover:/);
+            fireEvent.click(ready);
+            expect(share).toHaveBeenCalledWith({
+                files: [expect.any(File)],
+                text: `What was the #1 song on your 17th birthday?\n${LINK}`,
+            });
+            await act(async () => {});
+        },
+    );
 });
 
 // both pictures, birthday and 17th birthday, come in four styles and eight colors, picked in the sheet
@@ -670,9 +768,9 @@ describe("ShareSheet look picker", () => {
         return (url: string, body: string) => act(async () => waiting.get(url)!(body));
     };
 
-    // taps Share picture and reads back the picture it sent. jsdom's File has no text(), so a FileReader reads it
-    const sharedPicture = async () => {
-        fireEvent.click(button("Share picture"));
+    // taps a share button and reads back the picture it sent. jsdom's File has no text(), so a FileReader reads it
+    const sharedPicture = async (action = "Share picture") => {
+        fireEvent.click(button(action));
         expect(share).toHaveBeenCalledTimes(1);
         const sent: File = share.mock.calls[0][0].files[0];
         const body = await new Promise<string>((resolve) => {
@@ -683,16 +781,20 @@ describe("ShareSheet look picker", () => {
         return [sent.name, body];
     };
 
-    it("after a new look, Share picture waits for the new picture and never shares the old one", async () => {
+    it.each([
+        ["B", "Share picture"],
+        ["B", "Send to a friend"],
+        ["E", "Send to a friend"],
+    ] as const)("%s: after a new look, %s waits and never shares the old picture", async (key, action) => {
         const answer = holdFetches();
-        await openSheet(PHONES.B);
+        await openSheet(PHONES[key]);
         await answer(`${IMAGE}&style=now-playing&color=blue`, "now playing, blue");
-        expect(button("Share picture").getAttribute("aria-disabled")).toBeNull();
+        expect(button(action).getAttribute("aria-disabled")).toBeNull();
 
         fireEvent.click(radio("Style", "Cassette"));
 
         // the old picture is dropped at once: the button waits, and a tap shares nothing
-        const waiting = button("Share picture");
+        const waiting = button(action);
         expect(waiting.getAttribute("aria-disabled")).toBe("true");
         expect(waiting.className).toMatch(/\bopacity-60\b/);
         fireEvent.click(waiting);
@@ -701,8 +803,8 @@ describe("ShareSheet look picker", () => {
 
         await answer(`${IMAGE}&style=cassette&color=blue`, "cassette, blue");
 
-        expect(button("Share picture").getAttribute("aria-disabled")).toBeNull();
-        expect(await sharedPicture()).toEqual(["my-2027-song.jpg", "cassette, blue"]);
+        expect(button(action).getAttribute("aria-disabled")).toBeNull();
+        expect(await sharedPicture(action)).toEqual(["my-2027-song.jpg", "cassette, blue"]);
     });
 
     it("slow answers for older looks never replace the newest picture", async () => {
