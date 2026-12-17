@@ -604,7 +604,7 @@ describe("ShareSheet share menu", () => {
             expect(share).toHaveBeenCalledTimes(1);
             expect(share).toHaveBeenCalledWith({
                 files: [expect.any(File)],
-                text: `What was #1 on your 17th birthday?\n${LINK}`,
+                text: `What was the #1 song on your 17th birthday?\n${LINK}`,
             });
             const sent: File = share.mock.calls[0][0].files[0];
             expect([sent.name, sent.type]).toEqual(["my-2027-song.jpg", "image/jpeg"]);
@@ -622,7 +622,7 @@ describe("ShareSheet share menu", () => {
         expect(global.fetch).not.toHaveBeenCalled();
         fireEvent.click(button("Send to a friend"));
 
-        expect(share).toHaveBeenCalledWith({ url: LINK, text: "What was #1 on your 17th birthday?" });
+        expect(share).toHaveBeenCalledWith({ url: LINK, text: "What was the #1 song on your 17th birthday?" });
         expect(button("Send to a friend").getAttribute("aria-disabled")).toBeNull();
         await act(async () => {});
     });
@@ -651,7 +651,7 @@ describe("ShareSheet share menu", () => {
 
         fireEvent.click(button("Send to a friend"));
 
-        expect(share).toHaveBeenCalledWith({ url: LINK, text: "What was #1 on your 17th birthday?" });
+        expect(share).toHaveBeenCalledWith({ url: LINK, text: "What was the #1 song on your 17th birthday?" });
         expect(button("Send to a friend").getAttribute("aria-disabled")).toBeNull();
         await act(async () => {});
     });
@@ -684,7 +684,7 @@ describe("ShareSheet share menu", () => {
             fireEvent.click(ready);
             expect(share).toHaveBeenCalledWith({
                 files: [expect.any(File)],
-                text: `What was #1 on your 17th birthday?\n${LINK}`,
+                text: `What was the #1 song on your 17th birthday?\n${LINK}`,
             });
             await act(async () => {});
         },

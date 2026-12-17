@@ -130,7 +130,7 @@ describe("the home page's link to /17 with the birthday filled in", () => {
 
 describe("share words", () => {
     it("asks friends the question that matches the picture", () => {
-        expect(friendShareText("seventeen")).toBe("What was #1 on your 17th birthday?");
+        expect(friendShareText("seventeen")).toBe("What was the #1 song on your 17th birthday?");
         expect(friendShareText("born")).toBe("What was the #1 song on the day you were born?");
     });
 
