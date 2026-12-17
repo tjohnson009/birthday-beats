@@ -227,15 +227,15 @@ export default function ShareSheet({ week, year, kind, title, artist, onClose }:
         }
     };
 
-    // a chat gets the picture, with the question and link as its caption. the link rides in the text, not as a
-    // url, so it isn't a separate item the app can pick instead. where the picture can't be shared, the link
-    // alone, so the chat shows the page's preview
+    // a chat gets the picture, then a blank line, then the question and link as its caption. the link rides in the
+    // text, not as a url, so it isn't a separate item the app can pick instead. where the picture can't be shared,
+    // the link alone, so the chat shows the page's preview
     const sendToFriend = async () => {
         if (pictureLoading) return; // waits for the picture, like Share picture, so it never goes out without it
         try {
             await navigator.share(
                 file
-                    ? { files: [file], text: `${friendShareText(kind)}\n${link}` }
+                    ? { files: [file], text: `\n${friendShareText(kind)}\n${link}` }
                     : { url: link, text: friendShareText(kind) },
             );
         } catch {}
