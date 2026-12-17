@@ -102,7 +102,9 @@ export const parseTrendBirthday = (search: string, min: string, max: string): st
 };
 
 export const friendShareText = (kind: ShareKind): string =>
-    kind === "seventeen" ? `What was #1 on your ${TREND_AGE}th birthday?` : "What was #1 the week you were born?";
+    kind === "seventeen"
+        ? `What was #1 on your ${TREND_AGE}th birthday?`
+        : "What was the #1 song on the day you were born?";
 
 // typed into Instagram's Add Yours sticker
 export const addYoursPrompt = (kind: ShareKind): string =>
