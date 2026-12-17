@@ -521,7 +521,7 @@ export default function BirthdayBeats({ heroTitles, trend = false }: BirthdayBea
                                 href={trendPageLink(birthday)}
                                 className="-my-2.5 py-2.5 text-sm font-medium text-foreground underline decoration-brand-blue/50 decoration-2 underline-offset-4 text-balance hover:decoration-brand-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
                             >
-                                What was #1 on your {TREND_AGE}th birthday?<span aria-hidden="true"> →</span>
+                                What was the #1 song on your {TREND_AGE}th birthday?<span aria-hidden="true"> →</span>
                             </Link>
                         )}
                     </div>

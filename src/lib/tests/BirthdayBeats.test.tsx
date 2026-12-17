@@ -151,7 +151,7 @@ afterEach(() => {
 describe("famous birthday picks", () => {
     const pick = (label: string) => fireEvent.click(screen.getByRole("button", { name: label }));
     const share = () => screen.queryByRole("button", { name: "Share to your Story" });
-    const invitation = () => screen.queryByRole("link", { name: "What was #1 on your 17th birthday?" });
+    const invitation = () => screen.queryByRole("link", { name: "What was the #1 song on your 17th birthday?" });
 
     it("shows the song under the person's name, with no Share or 17th birthday link", async () => {
         await renderPage();
@@ -191,7 +191,7 @@ describe("famous birthday picks", () => {
 
 // the home page links to /17 with the date filled in, where the switch used to be. /17 keeps its switch
 describe("the 17th birthday from the home page", () => {
-    const invitation = () => screen.queryByRole("link", { name: "What was #1 on your 17th birthday?" });
+    const invitation = () => screen.queryByRole("link", { name: "What was the #1 song on your 17th birthday?" });
     // the picker as month/day/year: "7/15/1968"
     const pickerSays = () =>
         ["Month", "Day", "Year"]
@@ -442,7 +442,7 @@ describe("a tap on the strip's week already showing", () => {
         expect(songRequests).toHaveLength(requestsAfterGo);
         expect(stripSays()).toMatch(/^July 13, 1985: A View To A Kill/);
         expect(pickerSays()).toEqual(["1985", "7", "15"]);
-        expect(screen.getByRole("link", { name: "What was #1 on your 17th birthday?" })).toBeTruthy();
+        expect(screen.getByRole("link", { name: "What was the #1 song on your 17th birthday?" })).toBeTruthy();
         expect(screen.getByRole("button", { name: "Share to your Story" })).toBeTruthy();
     });
 
